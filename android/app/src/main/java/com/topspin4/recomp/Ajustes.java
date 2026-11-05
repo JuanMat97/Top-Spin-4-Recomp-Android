@@ -62,8 +62,11 @@ final class Ajustes {
         a.add("--resolution_scale=" + escala());
         String[] efectos = {"fsr", "cas", "bilinear"};
         a.add("--present_effect=" + efectos[escalado()]);
-        a.add("--gpu_sin_msaa=" + (msaa() == 0));
-        a.add("--gpu_msaa_muestras=" + (msaa() == 0 ? 1 : msaa()));
+        // MSAA 4x fijo, como lo pide el juego: Top Spin 4 reparte la EDRAM pensando en 4x y
+        // bajarlo a 1x o 2x (parche de NFSMW) desacomoda los tiles: franjas blancas y
+        // cuadros cian en la cancha. El ajuste «msaa» queda guardado pero sin efecto.
+        a.add("--gpu_sin_msaa=false");
+        a.add("--gpu_msaa_muestras=4");
         a.add("--vsync=" + vsync());
         // Escenas del juego (repeticiones, primeros planos) a 60 en vez de 30, a su velocidad original.
         a.add("--ts4_cutaways_60=true");
