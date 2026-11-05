@@ -76,7 +76,10 @@ public final class GameActivity extends SDLActivity {
         Display display = getWindowManager().getDefaultDisplay();
         Display.Mode mejor = display.getMode();
         for (Display.Mode modo : display.getSupportedModes()) {
-            if (modo.getRefreshRate() > mejor.getRefreshRate()) mejor = modo;
+            // Solo la resolución actual: buscar la tasa máxima no debe bajar la resolución.
+            if (modo.getPhysicalWidth() == mejor.getPhysicalWidth()
+                    && modo.getPhysicalHeight() == mejor.getPhysicalHeight()
+                    && modo.getRefreshRate() > mejor.getRefreshRate()) mejor = modo;
         }
         WindowManager.LayoutParams p = getWindow().getAttributes();
         p.preferredDisplayModeId = mejor.getModeId();

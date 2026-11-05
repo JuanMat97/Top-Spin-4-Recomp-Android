@@ -186,6 +186,7 @@ public final class SetupActivity extends Activity {
                 }
                 try (ParcelFileDescriptor fd = getContentResolver().openFileDescriptor(uri, "r")) {
                     if (fd == null) throw new IOException("No se pudo abrir la ISO. Elegí un archivo disponible sin conexión.");
+                    if (fd.getStatSize() <= 0) throw new IOException("La ISO tiene que ser un archivo guardado en el teléfono, no un flujo: copiala al almacenamiento y elegila de nuevo.");
                 }
                 ajustes.iso(uri.toString(), nombreDe(uri));
                 return "ISO seleccionada. Se usará sin copiarla.";
