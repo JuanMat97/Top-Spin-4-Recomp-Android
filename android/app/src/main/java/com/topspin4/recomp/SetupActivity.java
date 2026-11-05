@@ -1,0 +1,345 @@
+package com.topspin4.recomp;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.database.Cursor;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
+import android.provider.OpenableColumns;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public final class SetupActivity extends Activity {
+    private static final int PEDIR_ISO = 1, PEDIR_TU1 = 2, PEDIR_DRIVER = 3;
+    private final ExecutorService trabajo = Executors.newSingleThreadExecutor();
+    private Ajustes ajustes;
+    private LinearLayout contenido;
+    private int seccion;
+    private boolean ocupado, tuLista;
+    private String aviso = "Elegí tu ISO y la actualización TU1 para preparar la cancha.";
+    private static final String[] SECCIONES = {"Jugar", "Ajustes", "Controles", "Driver (Turnip)"};
+
+    @Override protected void onCreate(Bundle estado) {
+        super.onCreate(estado);
+        ajustes = new Ajustes(this);
+        seccion = estado == null ? 0 : estado.getInt("seccion", 0);
+        dibujar();
+        ejecutar("Verificando la actualización instalada…", () -> {
+            File carpeta = new File(getFilesDir(), "updatedata");
+            Archivos.recuperar(carpeta);
+            if (!carpeta.isDirectory()) return "Elegí la ISO y la TU1 para empezar.";
+            TitleUpdate1.validar(carpeta);
+            tuLista = true;
+            return "Title Update 1 verificada. Lista para jugar.";
+        });
+    }
+
+    @Override protected void onSaveInstanceState(Bundle estado) {
+        estado.putInt("seccion", seccion);
+        super.onSaveInstanceState(estado);
+    }
+
+    @Override public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        dibujar();
+    }
+
+    private void dibujar() {
+        boolean ancho = getResources().getConfiguration().screenWidthDp >= 600;
+        LinearLayout raiz = new LinearLayout(this);
+        raiz.setOrientation(ancho ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        raiz.setBackgroundColor(Interfaz.FONDO);
+        raiz.setPadding(dp(24), dp(16), dp(24), dp(16));
+        raiz.setOnApplyWindowInsetsListener((v, insets) -> {
+            int izquierda = insets.getSystemWindowInsetLeft(), derecha = insets.getSystemWindowInsetRight();
+            if (android.os.Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
+                izquierda = Math.max(izquierda, insets.getDisplayCutout().getSafeInsetLeft());
+                derecha = Math.max(derecha, insets.getDisplayCutout().getSafeInsetRight());
+            }
+            v.setPadding(dp(24) + izquierda, dp(16) + insets.getSystemWindowInsetTop(),
+                    dp(24) + derecha, dp(16) + insets.getSystemWindowInsetBottom());
+            return insets;
+        });
+        LinearLayout menu = Interfaz.columna(this);
+        TextView marca = Interfaz.texto(this, "TOP SPIN 4", 27, Interfaz.TEXTO);
+        marca.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        if (android.os.Build.VERSION.SDK_INT >= 28) marca.setAccessibilityHeading(true);
+        menu.addView(marca);
+        TextView motor = Interfaz.texto(this, "RECOMP  /  XENOS", 12, Interfaz.ACENTO);
+        motor.setLetterSpacing(.12f);
+        motor.setPadding(0, dp(4), 0, dp(20));
+        menu.addView(motor);
+        for (int i = 0; i < SECCIONES.length; i++) {
+            final int opcion = i;
+            Button boton = Interfaz.boton(this, SECCIONES[i], seccion == i, () -> { seccion = opcion; dibujar(); });
+            boton.setSelected(seccion == i);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.bottomMargin = dp(8);
+            menu.addView(boton, lp);
+        }
+        ScrollView menuScroll = new ScrollView(this);
+        menuScroll.setFillViewport(true);
+        menuScroll.addView(menu);
+        raiz.addView(menuScroll, new LinearLayout.LayoutParams(ancho ? dp(208) : -1, ancho ? -1 : dp(156)));
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        contenido = Interfaz.columna(this);
+        contenido.setPadding(ancho ? dp(32) : 0, 0, 0, dp(16));
+        scroll.addView(contenido);
+        raiz.addView(scroll, new LinearLayout.LayoutParams(ancho ? 0 : -1, ancho ? -1 : 0, 1));
+        setContentView(raiz);
+        raiz.requestApplyInsets();
+        titulo(SECCIONES[seccion]);
+        TextView estado = ayuda(aviso);
+        estado.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        if (seccion == 0) pantallaJugar();
+        else if (seccion == 1) pantallaAjustes();
+        else if (seccion == 2) pantallaControles();
+        else pantallaDriver();
+    }
+
+    private void pantallaJugar() {
+        tarjeta("01  /  DISCO", ajustes.nombreIso());
+        accion("Elegir ISO", false, () -> elegir(PEDIR_ISO));
+        tarjeta("02  /  ACTUALIZACIÓN", tuLista ? "Title Update 1 · SHA-256 verificado" : "Title Update 1 pendiente");
+        ayuda(TitleUpdate1.ARCHIVO);
+        accion(tuLista ? "Reemplazar TU1" : "Importar TU1", false, () -> elegir(PEDIR_TU1));
+        Button jugar = accion("Jugar", true, this::jugar);
+        Interfaz.habilitar(jugar, !ocupado && tuLista && !ajustes.iso().isEmpty());
+        ayuda("La ISO se lee desde su ubicación. Necesitás mantener el archivo disponible en el dispositivo.");
+    }
+
+    private void pantallaAjustes() {
+        opciones("Resolución interna", new String[]{"1× · original", "2×"}, new int[]{1, 2}, ajustes.escala(), ajustes::escala);
+        opciones("MSAA", new String[]{"Apagado", "2×", "4×"}, new int[]{0, 2, 4}, ajustes.msaa(), ajustes::msaa);
+        Switch vsync = new Switch(this);
+        vsync.setText("Sincronización vertical (vsync)");
+        vsync.setTextColor(Interfaz.TEXTO);
+        vsync.setMinHeight(dp(52));
+        vsync.setChecked(ajustes.vsync());
+        vsync.setEnabled(!ocupado);
+        vsync.setOnCheckedChangeListener((boton, valor) -> {
+            try { ajustes.vsync(valor); }
+            catch (IOException e) { error(e); }
+        });
+        agregar(vsync);
+        opciones("Límite de FPS", new String[]{"30", "60", "90", "120", "Sin límite"},
+                new int[]{30, 60, 90, 120, 0}, ajustes.fps(), ajustes::fps);
+        ayuda("Los cambios se aplican al iniciar la próxima partida. La pantalla usa su mayor tasa disponible.");
+    }
+
+    private void pantallaControles() {
+        tarjeta("MANDO TÁCTIL", "Stick izquierdo · A / B / X / Y · LT / RT · LB / RB · Start / Back");
+        ayuda("Mové al jugador con el stick. Los botones conservan la distribución de Xbox 360 para elegir tus golpes.");
+        accion("Editar controles", true, () -> startActivity(new Intent(this, EditorTactilActivity.class)));
+        tarjeta("MANDO FÍSICO", "USB o Bluetooth · DualShock 4 incluido");
+        ayuda("El overlay se oculta al conectar un mando y vuelve al desconectarlo. El editor siempre muestra los controles.");
+    }
+
+    private void pantallaDriver() {
+        Drivers driver = null;
+        try { driver = Drivers.actual(this); }
+        catch (IOException e) { ayuda("Driver importado inválido: " + e.getMessage()); }
+        tarjeta("VULKAN", ajustes.turnip() && driver != null ? driver.nombre : "Driver del sistema");
+        ayuda("Importá un ZIP de driver compatible con tu GPU que incluya meta.json y su biblioteca arm64-v8a.");
+        final Drivers disponible = driver;
+        opciones("Driver activo", disponible == null ? new String[]{"Sistema"} : new String[]{"Sistema", disponible.nombre},
+                disponible == null ? new int[]{0} : new int[]{0, 1}, ajustes.turnip() ? 1 : 0,
+                valor -> ajustes.turnip(valor == 1));
+        accion("Importar ZIP de Turnip", true, () -> elegir(PEDIR_DRIVER));
+    }
+
+    private void elegir(int peticion) {
+        Intent selector = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        selector.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(selector, peticion);
+    }
+
+    @Override protected void onActivityResult(int peticion, int resultado, Intent datos) {
+        super.onActivityResult(peticion, resultado, datos);
+        if (resultado != RESULT_OK || datos == null || datos.getData() == null) return;
+        Uri uri = datos.getData();
+        if (peticion == PEDIR_ISO) {
+            ejecutar("Comprobando el permiso de lectura de la ISO…", () -> {
+                if (!"content".equals(uri.getScheme())) throw new IOException("Elegí la ISO con el selector de archivos.");
+                if ((datos.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) throw new IOException("El proveedor no concedió lectura de la ISO.");
+                try {
+                    getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (SecurityException e) {
+                    throw new IOException("No se pudo conservar el permiso de la ISO. Elegí un archivo local desde el selector del sistema.", e);
+                }
+                try (ParcelFileDescriptor fd = getContentResolver().openFileDescriptor(uri, "r")) {
+                    if (fd == null) throw new IOException("No se pudo abrir la ISO. Elegí un archivo disponible sin conexión.");
+                }
+                ajustes.iso(uri.toString(), nombreDe(uri));
+                return "ISO seleccionada. Se usará sin copiarla.";
+            });
+        } else if (peticion == PEDIR_TU1) {
+            ejecutar("Extrayendo y verificando Title Update 1…", () -> {
+                File paquete = File.createTempFile("tu1-", ".stfs", getCacheDir());
+                File nueva = new File(getFilesDir(), "updatedata.nueva");
+                try {
+                    Archivos.borrar(nueva);
+                    try (InputStream in = getContentResolver().openInputStream(uri)) {
+                        Archivos.copiar(in, paquete, TitleUpdate1.MAX_BYTES);
+                    }
+                    TitleUpdate1.extraer(paquete, nueva);
+                    TitleUpdate1.validar(nueva);
+                    Archivos.instalar(nueva, new File(getFilesDir(), "updatedata"));
+                    tuLista = true;
+                    return "Title Update 1 instalada. Los tres parches tienen el SHA-256 esperado.";
+                } finally {
+                    Archivos.borrar(paquete);
+                    Archivos.borrar(nueva);
+                }
+            });
+        } else if (peticion == PEDIR_DRIVER) {
+            ejecutar("Importando el driver…", () -> {
+                Drivers driver = Drivers.importar(this, uri);
+                ajustes.turnip(true);
+                return "Driver importado: " + driver.nombre;
+            });
+        }
+    }
+
+    private void jugar() {
+        if (BuildConfig.SIN_NATIVO) {
+            new AlertDialog.Builder(this).setTitle("APK de verificación Java")
+                    .setMessage("Esta compilación permite configurar la app. Para jugar, instalá el APK compilado con el motor Xenos.")
+                    .setPositiveButton("Entendido", null).show();
+            return;
+        }
+        ejecutar("Verificando los archivos antes de jugar…", () -> {
+            TitleUpdate1.validar(new File(getFilesDir(), "updatedata"));
+            Uri iso = Uri.parse(ajustes.iso());
+            try (ParcelFileDescriptor fd = getContentResolver().openFileDescriptor(iso, "r")) {
+                if (fd == null) throw new IOException("La ISO no está disponible. Volvé a elegirla.");
+            }
+            Intent juego = new Intent(this, GameActivity.class);
+            juego.putExtra(GameActivity.EXTRA_ISO, iso.toString());
+            juego.putExtra(GameActivity.EXTRA_ARGUMENTOS, ajustes.argumentos(this).toArray(new String[0]));
+            runOnUiThread(() -> { if (!isFinishing() && !isDestroyed()) startActivity(juego); });
+            return "Lista para jugar.";
+        });
+    }
+
+    private String nombreDe(Uri uri) {
+        try (Cursor cursor = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) return cursor.getString(0);
+        } catch (RuntimeException ignored) { }
+        return "ISO seleccionada";
+    }
+
+    private interface Tarea { String ejecutar() throws Exception; }
+    private interface Opcion { void elegir(int valor) throws IOException; }
+
+    private void ejecutar(String mensaje, Tarea tarea) {
+        if (ocupado) return;
+        ocupado = true;
+        aviso = mensaje;
+        dibujar();
+        trabajo.execute(() -> {
+            String respuesta;
+            Exception fallo = null;
+            try { respuesta = tarea.ejecutar(); }
+            catch (Exception e) { fallo = e; respuesta = "No se pudo completar la operación: " + e.getMessage(); }
+            final String texto = respuesta;
+            final Exception error = fallo;
+            runOnUiThread(() -> {
+                ocupado = false;
+                aviso = texto;
+                if (isFinishing() || isDestroyed()) return;
+                dibujar();
+                if (error != null) error(error);
+            });
+        });
+    }
+
+    private void error(Exception e) {
+        new AlertDialog.Builder(this).setTitle("Revisá el archivo o el permiso")
+                .setMessage(e.getMessage() == null ? "No se pudo completar la operación." : e.getMessage())
+                .setPositiveButton("Entendido", null).show();
+    }
+
+    private void titulo(String texto) {
+        TextView titulo = Interfaz.texto(this, texto, 28, Interfaz.TEXTO);
+        titulo.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        if (android.os.Build.VERSION.SDK_INT >= 28) titulo.setAccessibilityHeading(true);
+        agregar(titulo);
+    }
+
+    private TextView ayuda(String texto) {
+        TextView vista = Interfaz.texto(this, texto, 14, Interfaz.SECUNDARIO);
+        agregar(vista);
+        return vista;
+    }
+
+    private void tarjeta(String titulo, String texto) {
+        LinearLayout tarjeta = Interfaz.columna(this);
+        tarjeta.setBackground(Interfaz.fondo(Interfaz.PANEL, Interfaz.BORDE, this));
+        tarjeta.setPadding(dp(16), dp(12), dp(16), dp(12));
+        tarjeta.addView(Interfaz.texto(this, titulo, 12, Interfaz.ACENTO));
+        tarjeta.addView(Interfaz.texto(this, texto, 17, Interfaz.TEXTO));
+        agregar(tarjeta);
+    }
+
+    private Button accion(String texto, boolean principal, Runnable tarea) {
+        Button boton = Interfaz.boton(this, texto, principal, tarea);
+        Interfaz.habilitar(boton, !ocupado);
+        agregar(boton);
+        return boton;
+    }
+
+    private void opciones(String titulo, String[] etiquetas, int[] valores, int seleccionado, Opcion cambio) {
+        ayuda(titulo);
+        RadioGroup grupo = new RadioGroup(this);
+        for (int i = 0; i < valores.length; i++) {
+            RadioButton boton = new RadioButton(this);
+            boton.setId(View.generateViewId());
+            boton.setText(etiquetas[i]);
+            boton.setTag(valores[i]);
+            boton.setTextSize(16);
+            boton.setTextColor(Interfaz.TEXTO);
+            boton.setMinHeight(dp(48));
+            boton.setEnabled(!ocupado);
+            grupo.addView(boton);
+            boton.setChecked(valores[i] == seleccionado);
+        }
+        grupo.setOnCheckedChangeListener((g, id) -> {
+            RadioButton boton = g.findViewById(id);
+            if (boton == null) return;
+            try { cambio.elegir((Integer) boton.getTag()); }
+            catch (IOException e) { error(e); }
+        });
+        agregar(grupo);
+    }
+
+    private void agregar(View vista) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(12);
+        contenido.addView(vista, lp);
+    }
+
+    private int dp(float n) { return Interfaz.dp(this, n); }
+
+    @Override protected void onDestroy() {
+        trabajo.shutdown();
+        super.onDestroy();
+    }
+}
