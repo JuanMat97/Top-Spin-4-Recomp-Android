@@ -4,6 +4,8 @@
 
 #include "settings/schema.h"
 
+#if defined(_WIN32)
+
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -69,3 +71,8 @@ void PrintSchemaAndExitIfAsked() {
 }
 
 }  // namespace topspin4::settings
+#else
+namespace topspin4::settings {
+void PrintSchemaAndExitIfAsked() {}
+}  // namespace topspin4::settings
+#endif

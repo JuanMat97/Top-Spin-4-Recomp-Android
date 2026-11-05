@@ -24,17 +24,42 @@ bool PageRange(uint32_t address, uint32_t length, uint32_t& first, uint32_t& las
 
 }  // namespace
 
+namespace {
+
+#if defined(__cpp_lib_atomic_ref)
+uint32_t LoadAcquire(const uint32_t& value) {
+  return std::atomic_ref<uint32_t>(const_cast<uint32_t&>(value)).load(std::memory_order_acquire);
+}
+
+// Raises value to epoch unless a newer epoch is already there.
+void RaiseTo(uint32_t& value, uint32_t epoch) {
+  std::atomic_ref<uint32_t> stamp(value);
+  uint32_t current = stamp.load(std::memory_order_relaxed);
+  while (current < epoch &&
+         !stamp.compare_exchange_weak(current, epoch, std::memory_order_release)) {
+  }
+}
+#else
+// The NDK r28 libc++ has no std::atomic_ref yet: the same operations with the compiler builtins.
+uint32_t LoadAcquire(const uint32_t& value) { return __atomic_load_n(&value, __ATOMIC_ACQUIRE); }
+
+void RaiseTo(uint32_t& value, uint32_t epoch) {
+  uint32_t current = __atomic_load_n(&value, __ATOMIC_RELAXED);
+  while (current < epoch && !__atomic_compare_exchange_n(&value, &current, epoch, true,
+                                                         __ATOMIC_RELEASE, __ATOMIC_RELAXED)) {
+  }
+}
+#endif
+
+}  // namespace
+
 void PageStamps::Stamp(uint32_t address, uint32_t length, uint32_t epoch) {
   uint32_t first, last;
   if (!PageRange(address, length, first, last)) {
     return;
   }
   for (uint32_t page = first; page <= last; ++page) {
-    std::atomic_ref<uint32_t> stamp(stamps_[page]);
-    uint32_t current = stamp.load(std::memory_order_relaxed);
-    while (current < epoch &&
-           !stamp.compare_exchange_weak(current, epoch, std::memory_order_release)) {
-    }
+    RaiseTo(stamps_[page], epoch);
   }
 }
 
@@ -44,8 +69,7 @@ bool PageStamps::WrittenAfter(uint32_t address, uint32_t length, uint32_t token)
     return true;
   }
   for (uint32_t page = first; page <= last; ++page) {
-    if (std::atomic_ref<uint32_t>(const_cast<uint32_t&>(stamps_[page]))
-            .load(std::memory_order_acquire) > token) {
+    if (LoadAcquire(stamps_[page]) > token) {
       return true;
     }
   }

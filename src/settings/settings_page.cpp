@@ -550,11 +550,15 @@ void AddFonts(ImFontAtlas* atlas, const std::filesystem::path& game_data_root) {
   std::filesystem::path file = style::GameFontPath(game_data_root);
   if (game_data_root.empty() || !std::filesystem::is_regular_file(file, error)) {
     REXLOG_WARN("Settings page: the game's font {} is not there, using a fallback", Utf8(file));
+#if defined(_WIN32)
     file = "C:/Windows/Fonts/segoeuib.ttf";
     if (!std::filesystem::is_regular_file(file, error)) {
       REXLOG_WARN("Settings page: no fallback font either, using ImGui's built-in one");
       return;
     }
+#else
+    return;  // Use ImGui's built-in font when the game data is mounted as a disc.
+#endif
   }
   const std::string path = Utf8(file);
   g.heading = atlas->AddFontFromFileTTF(path.c_str(), 64.0f);

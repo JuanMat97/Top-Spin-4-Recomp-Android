@@ -164,7 +164,11 @@ class TopSpin4App : public rex::ReXApp {
       }
     }
     const settings::RendererChoice renderer =
+#if defined(__ANDROID__)
+        settings::ChooseRenderer(REXCVAR_GET(ts4_renderer), false);
+#else
         settings::ChooseRenderer(REXCVAR_GET(ts4_renderer), true);
+#endif
     if (!renderer.note.empty()) {
       REXLOG_WARN("{}", renderer.note);
     }

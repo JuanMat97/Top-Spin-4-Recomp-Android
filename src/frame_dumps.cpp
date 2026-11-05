@@ -1,6 +1,8 @@
 // Frame dumps, exit after a frame and the session report for scene runs (see frame_dumps.h).
 
 #include "frame_dumps.h"
+
+#if defined(_WIN32)
 #include "crash_report.h"
 #include "relaunch.h"
 
@@ -495,3 +497,9 @@ void Install(rex::Runtime* runtime) {
 }
 
 }  // namespace topspin4::frame_dumps
+#else
+namespace topspin4::frame_dumps {
+void SetSessionEnd(std::string (*)()) {}
+void Install(rex::Runtime*) {}
+}  // namespace topspin4::frame_dumps
+#endif

@@ -1,4 +1,6 @@
 #include "crash_report.h"
+
+#if defined(_WIN32)
 #include "native/native_renderer.h"
 
 #include <atomic>
@@ -421,3 +423,16 @@ void CrashIfAskedAtFrame(uint64_t frame) {
 }
 
 }  // namespace topspin4::crash
+#else
+// Android keeps native crash reports in tombstones; the Windows dump helper cannot run here.
+namespace topspin4::crash {
+void Install() {}
+void SetSettingsFile(const std::filesystem::path&) {}
+void SetWindow(void*) {}
+void SetGpu(const std::string&, const std::string&) {}
+void SetGuestMemory(const uint8_t*, const uint8_t*) {}
+void CrashIfAsked() {}
+int64_t CrashFrameAsked() { return -1; }
+void CrashIfAskedAtFrame(uint64_t) {}
+}  // namespace topspin4::crash
+#endif

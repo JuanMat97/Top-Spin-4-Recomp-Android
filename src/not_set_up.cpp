@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#if defined(_WIN32)
 #include <string>
 
 #include <rex/cvar.h>
@@ -71,3 +72,12 @@ void ReportNotSetUp(std::string_view reason, const std::filesystem::path& user_d
 }
 
 }  // namespace topspin4
+#else
+namespace topspin4 {
+[[noreturn]] void ReportNotSetUp(std::string_view reason, const std::filesystem::path&) {
+  std::fprintf(stderr, "Top Spin 4: faltan los datos del juego (%.*s). Abrí la configuración de la app.\n",
+               int(reason.size()), reason.data());
+  std::_Exit(2);
+}
+}  // namespace topspin4
+#endif

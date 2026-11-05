@@ -1,4 +1,5 @@
 #include "native/topup_converter.h"
+#if defined(_WIN32)
 #include "native/host_paths.h"
 
 #include <chrono>
@@ -307,3 +308,10 @@ live_topup::Counts Counts() {
 }
 
 }  // namespace topspin4::native::topup_converter
+#else
+namespace topspin4::native::topup_converter {
+void Configure(const std::filesystem::path&, uint64_t) {}
+void Offer(const uint8_t*, size_t, bool) {}
+live_topup::Counts Counts() { return {}; }
+}  // namespace topspin4::native::topup_converter
+#endif

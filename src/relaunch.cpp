@@ -1,5 +1,7 @@
 #include "relaunch.h"
 
+#if defined(_WIN32)
+
 #include <atomic>
 #include <cstdint>
 #include <cstdlib>
@@ -277,3 +279,12 @@ void OnGuestExit(rex::system::KernelState& kernel_state) {
 }
 
 }  // namespace topspin4::relaunch
+#else
+namespace topspin4::relaunch {
+void Configure(rex::system::KernelState&, rex::ui::Window*,
+               std::function<void(std::function<void()>)>) {}
+bool WaitingForFirstFrame() { return false; }
+void OnFrameShown(uint64_t) {}
+void OnGuestExit(rex::system::KernelState&) {}
+}  // namespace topspin4::relaunch
+#endif

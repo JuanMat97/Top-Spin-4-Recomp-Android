@@ -32,11 +32,13 @@ namespace {
 ImFont* g_title_font = nullptr;  // "Achievement unlocked"
 ImFont* g_name_font = nullptr;   // "15G - Rookie"
 
+#if defined(_WIN32)
 ImFont* LoadFont(ImFontAtlas* atlas, const char* path) {
   std::error_code error;
   if (!std::filesystem::is_regular_file(path, error)) return nullptr;
   return atlas->AddFontFromFileTTF(path, 40.0f);
 }
+#endif
 
 ImU32 Rgba(int r, int g, int b, float a) {
   return IM_COL32(r, g, b, static_cast<int>(std::clamp(a, 0.0f, 1.0f) * 255.0f + 0.5f));
@@ -79,10 +81,12 @@ void PlaySound(const std::filesystem::path& sound) {
 }  // namespace
 
 void AddFonts(ImFontAtlas* atlas) {
+#if defined(_WIN32)
   g_title_font = LoadFont(atlas, "C:/Windows/Fonts/segoeui.ttf");
   g_name_font = LoadFont(atlas, "C:/Windows/Fonts/seguisb.ttf");
   if (!g_name_font) g_name_font = g_title_font;
   if (!g_title_font) REXLOG_INFO("Achievement toast: no Segoe UI, using the Settings page's font");
+#endif
 }
 
 Toast::Toast(rex::ui::ImGuiDrawer* drawer, ImFont* fallback, std::filesystem::path sound)

@@ -1,5 +1,9 @@
 #include "remapped_input.h"
 
+#if defined(__ANDROID__)
+#include "android_touch_input.h"
+#endif
+
 #include <chrono>
 #include <string>
 #include <utility>
@@ -69,6 +73,10 @@ std::unique_ptr<InputSystem> CreateRemappedInputSystem(bool tool_mode,
     if (REXCVAR_GET(input_backend) == "sdl") {
       controllers = std::make_unique<sdl::SDLInputDriver>(nullptr, 0);
     }
+#if defined(__ANDROID__)
+    if (!controllers) controllers = std::make_unique<sdl::SDLInputDriver>(nullptr, 0);
+    controllers = WrapTouchController(std::move(controllers));
+#endif
     if (controllers) {
       auto remapped = std::make_unique<RemappedDriver>(std::move(controllers), bindings);
       if (remapped->Setup() == X_STATUS_SUCCESS) {

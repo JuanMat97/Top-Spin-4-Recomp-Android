@@ -30,7 +30,11 @@ REX_DEFINE_APP(topspin4, NoGuestCodeApp::Create)
 
 #else
 
+#if defined(__ANDROID__)
+#include "topspin4_init.h"
+#else
 #include "generated/boot/topspin4_init.h"
+#endif
 
 #include "topspin4_app.h"
 

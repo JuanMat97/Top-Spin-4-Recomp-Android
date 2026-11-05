@@ -125,6 +125,16 @@ inline constexpr std::string_view kNotSetUpUnwritable = "folder-not-writable";
 inline std::optional<std::string_view> SetupNeededReason(
     const std::filesystem::path& command_line_game, const std::filesystem::path& command_line_update,
     const std::optional<std::filesystem::path>& recorded_root, const std::filesystem::path& default_root) {
+#if defined(__ANDROID__)
+  // The Android SDK mounts the player's disc directly, including Storage Access Framework URIs.
+  // It does not go through the Windows launcher's extraction and completion markers.
+  const std::string disc_path = command_line_game.string();
+  std::string extension = command_line_game.extension().string();
+  for (char& c : extension) {
+    if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+  }
+  if (disc_path.starts_with("content://") || extension == ".iso") return std::nullopt;
+#endif
   const bool disc = !PreparedFolder(command_line_game, recorded_root, default_root, kGameDataFolder).empty();
   const bool update = !PreparedFolder(command_line_update, recorded_root, default_root, kUpdateDataFolder).empty();
   if (disc && update) return std::nullopt;
