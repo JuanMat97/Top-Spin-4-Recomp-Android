@@ -63,6 +63,16 @@ void ShutdownAndroid() {
   rex::ShutdownAndroidSystem();
 }
 
+bool SDLCALL CicloDeVidaAfinidad(void* datos, SDL_Event* evento) {
+  auto* vigilante = static_cast<topspin4::afinidad::Vigilante*>(datos);
+  if (evento->type == SDL_EVENT_WILL_ENTER_BACKGROUND) {
+    topspin4::afinidad::Pausar(vigilante, true);
+  } else if (evento->type == SDL_EVENT_DID_ENTER_FOREGROUND) {
+    topspin4::afinidad::Pausar(vigilante, false);
+  }
+  return true;
+}
+
 int RunGame(int argc, char* argv[]) {
   const auto positional = rex::cvar::Init(argc, argv);
   rex::cvar::ApplyEnvironment();
@@ -83,7 +93,16 @@ int RunGame(int argc, char* argv[]) {
   // El log ya esta iniciado; la primera pasada recoge los hilos existentes.
   topspin4::afinidad::VigilantePtr vigilante =
       initialized ? topspin4::afinidad::Arrancar() : topspin4::afinidad::VigilantePtr();
+  const bool cicloDeVida = vigilante && SDL_AddEventWatch(CicloDeVidaAfinidad, vigilante.get());
+  if (vigilante && !cicloDeVida) {
+    REXLOG_WARN("[afinidad] no se pudo vigilar el ciclo de vida; se sigue sin vigilante: {}",
+                SDL_GetError());
+    vigilante.reset();
+  }
   const int result = initialized ? context.RunMainMessageLoop() : EXIT_FAILURE;
+  if (cicloDeVida) {
+    SDL_RemoveEventWatch(CicloDeVidaAfinidad, vigilante.get());
+  }
   // Parar el vigilante antes de desmontar la app y el log.
   vigilante.reset();
   app->InvokeOnDestroy();

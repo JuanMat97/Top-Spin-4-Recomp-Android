@@ -37,6 +37,8 @@ final class Ajustes {
     void vsync(boolean valor) throws IOException { guardar(p.edit().putBoolean("vsync", valor)); }
     boolean contadorFps() { return p.getBoolean("contador_fps", true); }
     void contadorFps(boolean valor) throws IOException { guardar(p.edit().putBoolean("contador_fps", valor)); }
+    boolean fijarHilos() { return p.getBoolean("fijar_hilos", true); }
+    void fijarHilos(boolean valor) throws IOException { guardar(p.edit().putBoolean("fijar_hilos", valor)); }
     boolean turnip() { return p.getBoolean("turnip", false); }
     void turnip(boolean valor) throws IOException { guardar(p.edit().putBoolean("turnip", valor)); }
 
@@ -50,8 +52,8 @@ final class Ajustes {
         a.add("--gpu_plugin=xenos");
         a.add("--gpu_backend=vulkan");
         a.add("--fullscreen=true");
-        // El principal al prime; GPU y presentacion a los grandes, y el resto fuera del prime.
-        a.add("--thread_affinity=auto");
+        // Como en el original: apagado deja el cvar vacio, sin fijar hilos.
+        if (fijarHilos()) a.add("--thread_affinity=auto");
         a.add("--resolution_scale=" + escala());
         String[] efectos = {"fsr", "cas", "bilinear"};
         a.add("--present_effect=" + efectos[escalado()]);
