@@ -52,6 +52,11 @@ final class Ajustes {
         a.add("--gpu_plugin=xenos");
         a.add("--gpu_backend=vulkan");
         a.add("--fullscreen=true");
+        // Lo que en PC fija SetupEnvironment por REX_<NOMBRE>: en Android el plugin de GPU se carga
+        // antes y no lo lee (el log decía «pedido ''»). Sin dibujos sin recorte en la CPU, la pasada
+        // de oclusión del menú pisa el front buffer y cada cuadro sale negro.
+        a.add("--render_target_path_vulkan=fbo");
+        a.add("--execute_unclipped_draw_vs_on_cpu=true");
         // Como en el original: apagado deja el cvar vacio, sin fijar hilos.
         if (fijarHilos()) a.add("--thread_affinity=auto");
         a.add("--resolution_scale=" + escala());
