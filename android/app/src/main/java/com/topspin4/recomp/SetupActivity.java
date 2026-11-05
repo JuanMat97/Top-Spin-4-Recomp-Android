@@ -32,6 +32,8 @@ public final class SetupActivity extends Activity {
     private LinearLayout contenido;
     private int seccion;
     private boolean ocupado, tuLista, jugarYaPendiente;
+    // Pruebas de rendimiento por adb: am start ... --ez jugar_ya true --esa cvars_extra "--a=1,--b=2".
+    private String[] cvarsExtra;
     private String aviso = "Elegí tu ISO y la actualización TU1 para preparar la cancha.";
     private static final String[] SECCIONES = {"Jugar", "Ajustes", "Controles", "Driver (Turnip)"};
 
@@ -42,7 +44,9 @@ public final class SetupActivity extends Activity {
         jugarYaPendiente = estado == null
                 ? getIntent().getBooleanExtra("jugar_ya", false)
                 : estado.getBoolean("jugar_ya_pendiente", false);
+        if (estado == null && jugarYaPendiente) cvarsExtra = getIntent().getStringArrayExtra("cvars_extra");
         getIntent().removeExtra("jugar_ya");
+        getIntent().removeExtra("cvars_extra");
         dibujar();
         ejecutar("Verificando la actualización instalada…", () -> {
             File carpeta = new File(getFilesDir(), "updatedata");
@@ -263,7 +267,18 @@ public final class SetupActivity extends Activity {
             }
             Intent juego = new Intent(this, GameActivity.class);
             juego.putExtra(GameActivity.EXTRA_ISO, iso.toString());
-            juego.putExtra(GameActivity.EXTRA_ARGUMENTOS, ajustes.argumentos(this).toArray(new String[0]));
+            java.util.List<String> argumentos = ajustes.argumentos(this);
+            if (cvarsExtra != null) {
+                for (String c : cvarsExtra) {
+                    if (!c.startsWith("--")) continue;
+                    // CLI11 rechaza un cvar repetido: el extra reemplaza al de los ajustes.
+                    String nombre = c.contains("=") ? c.substring(0, c.indexOf('=') + 1) : c;
+                    argumentos.removeIf(a -> a.equals(c) || a.startsWith(nombre));
+                    argumentos.add(c);
+                }
+                cvarsExtra = null;
+            }
+            juego.putExtra(GameActivity.EXTRA_ARGUMENTOS, argumentos.toArray(new String[0]));
             runOnUiThread(() -> { if (!isFinishing() && !isDestroyed()) startActivity(juego); });
             return "Lista para jugar.";
         });
