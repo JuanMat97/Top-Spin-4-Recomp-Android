@@ -24,6 +24,7 @@ bool PageRange(uint32_t address, uint32_t length, uint32_t& first, uint32_t& las
 
 }  // namespace
 
+#if defined(__ANDROID__)
 namespace {
 
 #if defined(__cpp_lib_atomic_ref)
@@ -52,6 +53,7 @@ void RaiseTo(uint32_t& value, uint32_t epoch) {
 #endif
 
 }  // namespace
+#endif
 
 void PageStamps::Stamp(uint32_t address, uint32_t length, uint32_t epoch) {
   uint32_t first, last;
@@ -59,7 +61,15 @@ void PageStamps::Stamp(uint32_t address, uint32_t length, uint32_t epoch) {
     return;
   }
   for (uint32_t page = first; page <= last; ++page) {
+#if defined(__ANDROID__)
     RaiseTo(stamps_[page], epoch);
+#else
+    std::atomic_ref<uint32_t> stamp(stamps_[page]);
+    uint32_t current = stamp.load(std::memory_order_relaxed);
+    while (current < epoch &&
+           !stamp.compare_exchange_weak(current, epoch, std::memory_order_release)) {
+    }
+#endif
   }
 }
 
@@ -69,7 +79,12 @@ bool PageStamps::WrittenAfter(uint32_t address, uint32_t length, uint32_t token)
     return true;
   }
   for (uint32_t page = first; page <= last; ++page) {
+#if defined(__ANDROID__)
     if (LoadAcquire(stamps_[page]) > token) {
+#else
+    if (std::atomic_ref<uint32_t>(const_cast<uint32_t&>(stamps_[page]))
+            .load(std::memory_order_acquire) > token) {
+#endif
       return true;
     }
   }

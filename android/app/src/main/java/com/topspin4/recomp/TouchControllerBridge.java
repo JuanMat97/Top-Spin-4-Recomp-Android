@@ -14,6 +14,18 @@ public final class TouchControllerBridge {
                                        float rightX, float rightY,
                                        float leftTrigger, float rightTrigger);
 
+    public static native void resetState();
+
+    static void reiniciar() {
+        if (!disponible) return;
+        try {
+            resetState();
+        } catch (UnsatisfiedLinkError e) {
+            disponible = false;
+            Log.e("TopSpin4", "No se encontró el puente JNI del mando táctil", e);
+        }
+    }
+
     static void enviar(int buttons, float lx, float ly, float lt, float rt) {
         if (!disponible) return;
         try {
