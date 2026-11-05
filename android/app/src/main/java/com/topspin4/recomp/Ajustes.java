@@ -67,6 +67,8 @@ final class Ajustes {
         // cuadros cian en la cancha. El ajuste «msaa» queda guardado pero sin efecto.
         a.add("--gpu_sin_msaa=false");
         a.add("--gpu_msaa_muestras=4");
+        // El anfitrion dibuja con 1 muestra; la EDRAM del juego sigue en 4x (menos carga de GPU).
+        a.add("--gpu_msaa_anfitrion=1");
         a.add("--vsync=" + vsync());
         // Escenas del juego (repeticiones, primeros planos) a 60 en vez de 30, a su velocidad original.
         a.add("--ts4_cutaways_60=true");
