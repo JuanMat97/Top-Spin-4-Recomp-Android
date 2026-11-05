@@ -5,6 +5,10 @@
 #include <memory>
 #include <string>
 
+#if defined(__ANDROID__)
+#include <atomic>
+#endif
+
 #include <android/log.h>
 #include <dlfcn.h>
 #include <jni.h>
@@ -79,7 +83,36 @@ int RunGame(int argc, char* argv[]) {
   return result;
 }
 
+#if defined(__ANDROID__)
+// El SDK perf publica los contadores como atómicos en el plugin de GPU.
+std::atomic<float>* ContadorDelPlugin(const char* nombre, std::atomic<float>*& cache) {
+  if (!cache) {
+    void* plugin = dlopen("librexgpu-xenos.so", RTLD_NOW | RTLD_NOLOAD);
+    if (!plugin) return nullptr;
+    cache = static_cast<std::atomic<float>*>(dlsym(plugin, nombre));
+    dlclose(plugin);
+  }
+  return cache;
+}
+#endif
+
 }  // namespace
+
+#if defined(__ANDROID__)
+extern "C" __attribute__((visibility("default"))) jfloat
+Java_com_topspin4_recomp_GameActivity_nativeFps(JNIEnv*, jclass) {
+  static std::atomic<float>* fps = nullptr;
+  auto* valor = ContadorDelPlugin("topspin4_fps_invitado", fps);
+  return valor ? valor->load(std::memory_order_relaxed) : -1.0f;
+}
+
+extern "C" __attribute__((visibility("default"))) jfloat
+Java_com_topspin4_recomp_GameActivity_nativeMsPeor(JNIEnv*, jclass) {
+  static std::atomic<float>* ms = nullptr;
+  auto* valor = ContadorDelPlugin("topspin4_ms_peor_invitado", ms);
+  return valor ? valor->load(std::memory_order_relaxed) : -1.0f;
+}
+#endif
 
 extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char* argv[]) {
   if (!InitializeAndroid()) {

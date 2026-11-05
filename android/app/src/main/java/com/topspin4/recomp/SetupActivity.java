@@ -126,7 +126,11 @@ public final class SetupActivity extends Activity {
     }
 
     private void pantallaAjustes() {
-        opciones("Resolución interna", new String[]{"1× · original", "2×"}, new int[]{1, 2}, ajustes.escala(), ajustes::escala);
+        opciones("Resolución interna", new String[]{"720p", "1440p"}, new int[]{1, 2}, ajustes.escala(), ajustes::escala);
+        opciones("Resolución de salida", new String[]{"720p", "1080p", "1440p"},
+                new int[]{720, 1080, 1440}, ajustes.salida(), ajustes::salida);
+        opciones("Escalado", new String[]{"FSR 1", "CAS", "Bilineal"},
+                new int[]{0, 1, 2}, ajustes.escalado(), ajustes::escalado);
         opciones("MSAA", new String[]{"Apagado", "2×", "4×"}, new int[]{0, 2, 4}, ajustes.msaa(), ajustes::msaa);
         Switch vsync = new Switch(this);
         vsync.setText("Sincronización vertical (vsync)");
@@ -139,8 +143,17 @@ public final class SetupActivity extends Activity {
             catch (IOException e) { error(e); }
         });
         agregar(vsync);
-        opciones("Límite de FPS", new String[]{"30", "60", "90", "120", "Sin límite"},
-                new int[]{30, 60, 90, 120, 0}, ajustes.fps(), ajustes::fps);
+        Switch contador = new Switch(this);
+        contador.setText("Contador de FPS en pantalla");
+        contador.setTextColor(Interfaz.TEXTO);
+        contador.setMinHeight(dp(52));
+        contador.setChecked(ajustes.contadorFps());
+        contador.setEnabled(!ocupado);
+        contador.setOnCheckedChangeListener((boton, valor) -> {
+            try { ajustes.contadorFps(valor); }
+            catch (IOException e) { error(e); }
+        });
+        agregar(contador);
         ayuda("Los cambios se aplican al iniciar la próxima partida. La pantalla usa su mayor tasa disponible.");
     }
 

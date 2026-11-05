@@ -18,6 +18,16 @@ final class Ajustes {
     }
     int escala() { return p.getInt("escala", 1) == 2 ? 2 : 1; }
     void escala(int valor) throws IOException { guardar(p.edit().putInt("escala", valor == 2 ? 2 : 1)); }
+    int salida() {
+        int valor = p.getInt("salida", 1080);
+        return valor == 720 || valor == 1440 ? valor : 1080;
+    }
+    void salida(int valor) throws IOException { guardar(p.edit().putInt("salida", valor == 720 || valor == 1440 ? valor : 1080)); }
+    int escalado() {
+        int valor = p.getInt("escalado", 0);
+        return valor == 1 || valor == 2 ? valor : 0;
+    }
+    void escalado(int valor) throws IOException { guardar(p.edit().putInt("escalado", valor == 1 || valor == 2 ? valor : 0)); }
     int msaa() {
         int valor = p.getInt("msaa", 0);
         return valor == 2 || valor == 4 ? valor : 0;
@@ -25,11 +35,8 @@ final class Ajustes {
     void msaa(int valor) throws IOException { guardar(p.edit().putInt("msaa", valor == 2 || valor == 4 ? valor : 0)); }
     boolean vsync() { return p.getBoolean("vsync", true); }
     void vsync(boolean valor) throws IOException { guardar(p.edit().putBoolean("vsync", valor)); }
-    int fps() {
-        int valor = p.getInt("fps", 60);
-        return valor == 0 || valor == 30 || valor == 60 || valor == 90 || valor == 120 ? valor : 60;
-    }
-    void fps(int valor) throws IOException { guardar(p.edit().putInt("fps", valor)); }
+    boolean contadorFps() { return p.getBoolean("contador_fps", true); }
+    void contadorFps(boolean valor) throws IOException { guardar(p.edit().putBoolean("contador_fps", valor)); }
     boolean turnip() { return p.getBoolean("turnip", false); }
     void turnip(boolean valor) throws IOException { guardar(p.edit().putBoolean("turnip", valor)); }
 
@@ -44,10 +51,15 @@ final class Ajustes {
         a.add("--gpu_backend=vulkan");
         a.add("--fullscreen=true");
         a.add("--resolution_scale=" + escala());
+        String[] efectos = {"fsr", "cas", "bilinear"};
+        a.add("--present_effect=" + efectos[escalado()]);
         a.add("--gpu_sin_msaa=" + (msaa() == 0));
         a.add("--gpu_msaa_muestras=" + (msaa() == 0 ? 1 : msaa()));
         a.add("--vsync=" + vsync());
-        a.add("--framerate_limit=" + fps());
+        // Escenas del juego (repeticiones, primeros planos) a 60 en vez de 30, a su velocidad original.
+        a.add("--ts4_cutaways_60=true");
+        // Subidas adelantadas apagadas: la revisión encontró que pueden corromper el primer dibujo.
+        a.add("--vulkan_adelantar_subidas=false");
         a.add("--android_native_lib_dir=" + ctx.getApplicationInfo().nativeLibraryDir);
         a.add("--android_tmp_dir=" + ctx.getCacheDir().getAbsolutePath());
         if (turnip()) {

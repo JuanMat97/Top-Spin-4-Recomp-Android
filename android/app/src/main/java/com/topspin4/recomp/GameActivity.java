@@ -1,26 +1,37 @@
 package com.topspin4.recomp;
 
 import android.content.pm.ActivityInfo;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.view.Display;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.RelativeLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 import org.libsdl.app.SDLActivity;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Locale;
 
 public final class GameActivity extends SDLActivity {
     static final String EXTRA_ISO = "com.topspin4.recomp.ISO";
     static final String EXTRA_ARGUMENTOS = "com.topspin4.recomp.ARGUMENTOS";
     private String[] argumentos = new String[0];
     private TouchControllerView mando;
+    private final Handler reloj = new Handler(Looper.getMainLooper());
+    private Runnable actualizarFps;
+
+    private static native float nativeFps();
+    private static native float nativeMsPeor();
 
     @Override protected void onCreate(Bundle estado) {
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
@@ -28,14 +39,13 @@ public final class GameActivity extends SDLActivity {
         String[] ajustes = getIntent().getStringArrayExtra(EXTRA_ARGUMENTOS);
         if (ajustes != null) lista.addAll(Arrays.asList(ajustes));
         String iso = getIntent().getStringExtra(EXTRA_ISO);
-        // Datos ya extraídos en la carpeta propia de la app (Android/data/…/files/gamedata): van antes
-        // que la ISO, que necesita que el SDK la monte por URI.
+        // El SDK monta la ISO elegida por SAF; los datos extraídos quedan como alternativa.
         File externos = getExternalFilesDir(null);
         File extraidos = externos == null ? null : new File(externos, "gamedata");
-        if (extraidos != null && new File(extraidos, "default.xex").isFile()) {
-            lista.add("--game_data_root=" + extraidos.getAbsolutePath());
-        } else if (iso != null) {
+        if (iso != null && !iso.isEmpty()) {
             lista.add("--game_data_root=" + iso);
+        } else if (extraidos != null && new File(extraidos, "default.xex").isFile()) {
+            lista.add("--game_data_root=" + extraidos.getAbsolutePath());
         }
         try {
             File actualizacion = new File(getFilesDir(), "updatedata");
@@ -61,8 +71,11 @@ public final class GameActivity extends SDLActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         Interfaz.inmersiva(this);
         mayorTasa();
+        Ajustes preferencias = new Ajustes(this);
+        ajustarSalida(preferencias.salida());
         mando = new TouchControllerView(this, false);
         mLayout.addView(mando, new ViewGroup.LayoutParams(-1, -1));
+        if (preferencias.contadorFps()) ponerContadorFps();
     }
 
     @Override protected String[] getLibraries() {
@@ -100,6 +113,58 @@ public final class GameActivity extends SDLActivity {
         getWindow().setAttributes(p);
     }
 
+    private void ajustarSalida(int alto) {
+        if (mSurface == null) return;
+        // La vista ocupa toda la pantalla aunque su búfer tenga menos píxeles.
+        ViewGroup.LayoutParams p = mSurface.getLayoutParams();
+        p.width = p.height = ViewGroup.LayoutParams.MATCH_PARENT;
+        mSurface.setLayoutParams(p);
+        mLayout.addOnLayoutChangeListener((vista, izq, arriba, der, abajo, antesIzq, antesArriba, antesDer, antesAbajo) -> {
+            int anchoPantalla = der - izq, altoPantalla = abajo - arriba;
+            if (anchoPantalla <= 0 || altoPantalla <= 0
+                    || (anchoPantalla == antesDer - antesIzq && altoPantalla == antesAbajo - antesArriba)) return;
+            if (alto >= altoPantalla) {
+                mSurface.getHolder().setSizeFromLayout();
+            } else {
+                int ancho = Math.round(alto * (float) anchoPantalla / altoPantalla) & ~1;
+                mSurface.getHolder().setFixedSize(ancho, alto);
+            }
+        });
+    }
+
+    private void ponerContadorFps() {
+        TextView textoFps = new TextView(this);
+        textoFps.setTextColor(0xFFFFFFFF);
+        textoFps.setBackgroundColor(0x99000000);
+        textoFps.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        textoFps.setTextSize(13);
+        int margen = Interfaz.dp(this, 6);
+        textoFps.setPadding(margen, margen / 2, margen, margen / 2);
+        textoFps.setText(R.string.fps_pendiente);
+        RelativeLayout.LayoutParams p = new RelativeLayout.LayoutParams(-2, -2);
+        p.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+        p.addRule(RelativeLayout.ALIGN_PARENT_START);
+        p.setMargins(margen * 2, margen * 2, 0, 0);
+        mLayout.addView(textoFps, p);
+        actualizarFps = new Runnable() {
+            @Override public void run() {
+                if (isFinishing() || isDestroyed()) return;
+                float fps, ms;
+                try {
+                    fps = nativeFps();
+                    ms = nativeMsPeor();
+                } catch (UnsatisfiedLinkError e) {
+                    fps = ms = -1;
+                }
+                String texto = fps < 0 || ms < 0 ? getString(R.string.fps_pendiente)
+                        : String.format(Locale.ROOT, getString(R.string.fps_contador), fps, ms);
+                if (!texto.contentEquals(textoFps.getText())) textoFps.setText(texto);
+                reloj.postDelayed(this, 500);
+            }
+        };
+        reloj.post(actualizarFps);
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent evento) {
         if (mando != null && TouchControllerView.esFuenteDeMando(evento.getSource())) mando.revisarMandos();
         return super.dispatchKeyEvent(evento);
@@ -112,15 +177,21 @@ public final class GameActivity extends SDLActivity {
 
     @Override protected void onPause() {
         if (mando != null) mando.clearInput();
+        reloj.removeCallbacksAndMessages(null);
         super.onPause();
     }
 
     @Override protected void onResume() {
         super.onResume();
         if (mando != null) mando.revisarMandos();
+        if (actualizarFps != null) {
+            reloj.removeCallbacks(actualizarFps);
+            reloj.post(actualizarFps);
+        }
     }
 
     @Override protected void onDestroy() {
+        reloj.removeCallbacksAndMessages(null);
         if (mando != null) mando.disconnect();
         super.onDestroy();
         // Cada partida empieza con las bibliotecas nativas en un proceso limpio.
