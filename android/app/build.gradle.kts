@@ -7,6 +7,8 @@ val sdkAndroid: File = providers.gradleProperty("topspin4.sdk").orNull?.let { fi
     ?: File("H:/Projects/TopSpin/sdk/rexglue-android")
 val sdlJava = File(sdkAndroid, "thirdparty/sdl3/android-project/app/src/main/java")
 val sinNativo = providers.gradleProperty("topspinSinNativo").orNull == "true"
+// Las .so ya compiladas en src/main/jniLibs (p. ej. desde out/android-native): sin el CMake de Gradle, pero se puede jugar.
+val nativoPrecompilado = providers.gradleProperty("topspinNativoPrecompilado").orNull == "true"
 require(File(sdlJava, "org/libsdl/app/SDLActivity.java").isFile) {
     "Falta SDLActivity.java en $sdlJava. Indicá el SDK con -Ptopspin4.sdk=<carpeta>."
 }
@@ -24,7 +26,7 @@ android {
         versionName = "0.1.0"
         ndk { abiFilters += "arm64-v8a" }
         buildConfigField("boolean", "SIN_NATIVO", sinNativo.toString())
-        if (!sinNativo) {
+        if (!sinNativo && !nativoPrecompilado) {
             externalNativeBuild {
                 cmake {
                     arguments += listOf(
@@ -39,7 +41,7 @@ android {
         }
     }
 
-    if (!sinNativo) {
+    if (!sinNativo && !nativoPrecompilado) {
         externalNativeBuild {
             cmake {
                 path = file("src/main/cpp/CMakeLists.txt")
