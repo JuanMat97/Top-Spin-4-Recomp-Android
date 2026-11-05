@@ -7,6 +7,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.util.Log;
 import android.view.Display;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -29,6 +31,8 @@ public final class GameActivity extends SDLActivity {
     private TouchControllerView mando;
     private final Handler reloj = new Handler(Looper.getMainLooper());
     private Runnable actualizarFps;
+    private TextView textoFps;
+    private long ultimoLogFps;
 
     private static native float nativeFps();
     private static native float nativeMsPeor();
@@ -75,7 +79,7 @@ public final class GameActivity extends SDLActivity {
         ajustarSalida(preferencias.salida());
         mando = new TouchControllerView(this, false);
         mLayout.addView(mando, new ViewGroup.LayoutParams(-1, -1));
-        if (preferencias.contadorFps()) ponerContadorFps();
+        configurarMedicionFps(preferencias.contadorFps());
     }
 
     @Override protected String[] getLibraries() {
@@ -132,20 +136,22 @@ public final class GameActivity extends SDLActivity {
         });
     }
 
-    private void ponerContadorFps() {
-        TextView textoFps = new TextView(this);
-        textoFps.setTextColor(0xFFFFFFFF);
-        textoFps.setBackgroundColor(0x99000000);
-        textoFps.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        textoFps.setTextSize(13);
-        int margen = Interfaz.dp(this, 6);
-        textoFps.setPadding(margen, margen / 2, margen, margen / 2);
-        textoFps.setText(R.string.fps_pendiente);
-        RelativeLayout.LayoutParams p = new RelativeLayout.LayoutParams(-2, -2);
-        p.addRule(RelativeLayout.ALIGN_PARENT_TOP);
-        p.addRule(RelativeLayout.ALIGN_PARENT_START);
-        p.setMargins(margen * 2, margen * 2, 0, 0);
-        mLayout.addView(textoFps, p);
+    private void configurarMedicionFps(boolean mostrarContador) {
+        if (mostrarContador) {
+            textoFps = new TextView(this);
+            textoFps.setTextColor(0xFFFFFFFF);
+            textoFps.setBackgroundColor(0x99000000);
+            textoFps.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            textoFps.setTextSize(13);
+            int margen = Interfaz.dp(this, 6);
+            textoFps.setPadding(margen, margen / 2, margen, margen / 2);
+            textoFps.setText(R.string.fps_pendiente);
+            RelativeLayout.LayoutParams p = new RelativeLayout.LayoutParams(-2, -2);
+            p.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+            p.addRule(RelativeLayout.ALIGN_PARENT_START);
+            p.setMargins(margen * 2, margen * 2, 0, 0);
+            mLayout.addView(textoFps, p);
+        }
         actualizarFps = new Runnable() {
             @Override public void run() {
                 if (isFinishing() || isDestroyed()) return;
@@ -158,11 +164,15 @@ public final class GameActivity extends SDLActivity {
                 }
                 String texto = fps < 0 || ms < 0 ? getString(R.string.fps_pendiente)
                         : String.format(Locale.ROOT, getString(R.string.fps_contador), fps, ms);
-                if (!texto.contentEquals(textoFps.getText())) textoFps.setText(texto);
+                if (textoFps != null && !texto.contentEquals(textoFps.getText())) textoFps.setText(texto);
+                long ahora = SystemClock.uptimeMillis();
+                if (fps >= 0 && ms >= 0 && ahora - ultimoLogFps >= 2000) {
+                    Log.i("TS4PERF", String.format(Locale.ROOT, "fps=%.1f peor_ms=%.1f", fps, ms));
+                    ultimoLogFps = ahora;
+                }
                 reloj.postDelayed(this, 500);
             }
         };
-        reloj.post(actualizarFps);
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent evento) {
@@ -185,6 +195,7 @@ public final class GameActivity extends SDLActivity {
         super.onResume();
         if (mando != null) mando.revisarMandos();
         if (actualizarFps != null) {
+            ultimoLogFps = SystemClock.uptimeMillis();
             reloj.removeCallbacks(actualizarFps);
             reloj.post(actualizarFps);
         }

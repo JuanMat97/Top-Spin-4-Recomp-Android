@@ -31,7 +31,7 @@ public final class SetupActivity extends Activity {
     private Ajustes ajustes;
     private LinearLayout contenido;
     private int seccion;
-    private boolean ocupado, tuLista;
+    private boolean ocupado, tuLista, jugarYaPendiente;
     private String aviso = "Elegí tu ISO y la actualización TU1 para preparar la cancha.";
     private static final String[] SECCIONES = {"Jugar", "Ajustes", "Controles", "Driver (Turnip)"};
 
@@ -39,6 +39,10 @@ public final class SetupActivity extends Activity {
         super.onCreate(estado);
         ajustes = new Ajustes(this);
         seccion = estado == null ? 0 : estado.getInt("seccion", 0);
+        jugarYaPendiente = estado == null
+                ? getIntent().getBooleanExtra("jugar_ya", false)
+                : estado.getBoolean("jugar_ya_pendiente", false);
+        getIntent().removeExtra("jugar_ya");
         dibujar();
         ejecutar("Verificando la actualización instalada…", () -> {
             File carpeta = new File(getFilesDir(), "updatedata");
@@ -52,6 +56,7 @@ public final class SetupActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle estado) {
         estado.putInt("seccion", seccion);
+        estado.putBoolean("jugar_ya_pendiente", jugarYaPendiente);
         super.onSaveInstanceState(estado);
     }
 
@@ -281,6 +286,10 @@ public final class SetupActivity extends Activity {
                 if (isFinishing() || isDestroyed()) return;
                 dibujar();
                 if (error != null) error(error);
+                else if (jugarYaPendiente && tuLista && !ajustes.iso().isEmpty()) {
+                    jugarYaPendiente = false;
+                    jugar();
+                }
             });
         });
     }
