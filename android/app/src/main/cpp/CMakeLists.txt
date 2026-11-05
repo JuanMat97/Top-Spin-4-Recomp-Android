@@ -28,6 +28,12 @@ set(REXGLUE_ENABLE_TRACY OFF CACHE BOOL "" FORCE)
 set(REXGLUE_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(REXGLUE_USE_VULKAN ON CACHE BOOL "" FORCE)
 set(REXGLUE_USE_D3D12 OFF CACHE BOOL "" FORCE)
+# CPU: todo ARMv8.2+ (los ocho núcleos del Snapdragon 8 Gen 2 son ARMv9). Atómicos LSE en
+# línea en vez de las llamadas outline-atomics de armv8-a, y planificación para el Cortex-X3.
+set(TOPSPIN4_CPU_FLAGS "-march=armv8.2-a+lse -mtune=cortex-x3" CACHE STRING "Flags de CPU del nativo")
+separate_arguments(TOPSPIN4_CPU_FLAGS_LIST UNIX_COMMAND "${TOPSPIN4_CPU_FLAGS}")
+string(APPEND CMAKE_C_FLAGS " ${TOPSPIN4_CPU_FLAGS}")
+string(APPEND CMAKE_CXX_FLAGS " ${TOPSPIN4_CPU_FLAGS}")
 
 # Igual que NFSMW: FSR1/CAS sin descargar el SDK de FidelityFX de escritorio.
 # La definición debe coincidir en todas las clases del SDK y del host.
@@ -102,7 +108,9 @@ foreach(_module boot loader swing)
     rexglue_apply_target_settings(${_target})
     target_precompile_headers(${_target} PRIVATE
         "${TOPSPIN4_GEN_DIR}/${_module}/topspin4_pch.h")
-    target_compile_options(${_target} PRIVATE -gline-tables-only -Wno-unused-variable -ffp-contract=off)
+    # Después de rexglue_apply_target_settings, que fuerza -march=armv8-a: el último -march gana.
+    target_compile_options(${_target} PRIVATE -gline-tables-only -Wno-unused-variable -ffp-contract=off
+        ${TOPSPIN4_CPU_FLAGS_LIST})
 endforeach()
 
 # Los mismos hooks y el mismo sink compartido que usa el host de escritorio.
