@@ -28,9 +28,22 @@ public final class GameActivity extends SDLActivity {
         String[] ajustes = getIntent().getStringArrayExtra(EXTRA_ARGUMENTOS);
         if (ajustes != null) lista.addAll(Arrays.asList(ajustes));
         String iso = getIntent().getStringExtra(EXTRA_ISO);
-        if (iso != null) lista.add("--game_data_root=" + iso);
+        // Datos ya extraídos en la carpeta propia de la app (Android/data/…/files/gamedata): van antes
+        // que la ISO, que necesita que el SDK la monte por URI.
+        File externos = getExternalFilesDir(null);
+        File extraidos = externos == null ? null : new File(externos, "gamedata");
+        if (extraidos != null && new File(extraidos, "default.xex").isFile()) {
+            lista.add("--game_data_root=" + extraidos.getAbsolutePath());
+        } else if (iso != null) {
+            lista.add("--game_data_root=" + iso);
+        }
         try {
             File actualizacion = new File(getFilesDir(), "updatedata");
+            File actualizacionExterna = externos == null ? null : new File(externos, "updatedata");
+            if (!new File(actualizacion, "default.xexp").isFile() && actualizacionExterna != null
+                    && new File(actualizacionExterna, "default.xexp").isFile()) {
+                actualizacion = actualizacionExterna;
+            }
             File usuario = new File(getFilesDir(), "userdata");
             File cache = new File(getCacheDir(), "xenos");
             Archivos.crearCarpeta(usuario);
