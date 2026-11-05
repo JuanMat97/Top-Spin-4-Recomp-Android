@@ -20,8 +20,9 @@
 //   "auto"    los nucleos de mas capacidad (/sys/.../cpu_capacity, o la
 //             frecuencia maxima si falta o vale lo mismo en todos) son los
 //             prime: "GPU Commands", "Guest Output Pa" (presentacion) y
-//             "Main XThread" van ahi, y TODO lo demas a
-//             los otros, para que nadie les quite el nucleo. En el Snapdragon 8
+//             "Main XThread" van ahi. Los demas XThreads, audio y XMA van a los
+//             medianos, sin prime ni el escalon mas lento; el resto, fuera del
+//             prime. En el Snapdragon 8
 //             Elite: cpu6-7 (4,32 GHz) frente a cpu0-5 (3,53 GHz). Con UN solo
 //             prime (8 Gen 2 y 3, 865, 7 Gen x...) se lo quitarian unos a
 //             otros: "Main XThread" se lo queda y GPU y presentacion bajan al escalon
@@ -51,6 +52,7 @@
 #include <mutex>
 #include <set>
 #include <string>
+#include <system_error>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -169,9 +171,10 @@ std::vector<Regla> LeerReglas(const std::string& texto) {
 }
 
 // Un valor por nucleo de /sys/devices/system/cpu/cpuN/<fichero>, o -1 donde no
-// esta (un nucleo apagado pierde su cpufreq en algunos kernels): ese nucleo no
-// entra en ninguna mascara. Devuelve true si distingue unos nucleos de otros.
-bool LeerPorNucleo(const char* fichero, int nucleos, long* valor) {
+// esta (un nucleo apagado pierde su cpufreq en algunos kernels). Solo se puede
+// clasificar con todos los datos; si faltan, se reintenta en la proxima pasada.
+bool LeerPorNucleo(const char* fichero, int nucleos, long* valor, bool& completos) {
+  completos = true;
   long mayor = -1;
   long menor = -1;
   for (int c = 0; c < nucleos; ++c) {
@@ -181,12 +184,13 @@ bool LeerPorNucleo(const char* fichero, int nucleos, long* valor) {
     valor[c] = LeerFichero(ruta, buf, sizeof(buf)) ? std::atol(buf) : -1;
     if (valor[c] <= 0) {
       valor[c] = -1;
+      completos = false;
       continue;
     }
     mayor = mayor < 0 ? valor[c] : std::max(mayor, valor[c]);
     menor = menor < 0 ? valor[c] : std::min(menor, valor[c]);
   }
-  return mayor > menor;
+  return completos && mayor > menor;
 }
 
 Regla ReglaDe(const char* nombre, const cpu_set_t& nucleos) {
@@ -204,19 +208,24 @@ Regla ReglaDe(const char* nombre, const cpu_set_t& nucleos) {
 // 650 y el 660), mandar TODO lo demas a los pequenos es peor que no tocar: el
 // audio, la compilacion de shaders y los hilos del driver quedarian en nucleos
 // que rinden menos de la mitad. Ahi solo se fijan los hilos criticos.
-std::vector<Regla> ReglasAuto() {
+std::vector<Regla> ReglasAuto(bool& completos) {
+  completos = false;
   const long configurados = sysconf(_SC_NPROCESSORS_CONF);
-  const int nucleos =
-      configurados > 0 ? std::min(static_cast<int>(configurados), kMaxNucleos) : kMaxNucleos;
+  if (configurados <= 0) {
+    return {};
+  }
+  const int nucleos = std::min(static_cast<int>(configurados), kMaxNucleos);
   long valor[kMaxNucleos];
   // cpu_capacity es la escala del planificador. Hay kernels sin ella (los 3.18 y
   // 4.4 del Snapdragon 650 o el 660) y otros que dan 1024 a todos: entonces, la
   // frecuencia maxima de cada nucleo.
   const char* fuente = "cpu_capacity";
-  if (!LeerPorNucleo(fuente, nucleos, valor)) {
+  if (!LeerPorNucleo(fuente, nucleos, valor, completos)) {
     fuente = "cpufreq/cpuinfo_max_freq";
-    if (!LeerPorNucleo(fuente, nucleos, valor)) {
-      REXLOG_INFO("[afinidad] auto: todos los nucleos valen lo mismo, no se toca nada");
+    if (!LeerPorNucleo(fuente, nucleos, valor, completos)) {
+      if (completos) {
+        REXLOG_INFO("[afinidad] auto: todos los nucleos valen lo mismo, no se toca nada");
+      }
       return {};
     }
   }
@@ -224,8 +233,10 @@ std::vector<Regla> ReglasAuto() {
   // Los dos escalones de arriba.
   long primero = -1;
   long segundo = -1;
+  long menor = valor[0];
   for (int c = 0; c < nucleos; ++c) {
     primero = std::max(primero, valor[c]);
+    menor = std::min(menor, valor[c]);
   }
   for (int c = 0; c < nucleos; ++c) {
     if (valor[c] < primero) {
@@ -250,7 +261,9 @@ std::vector<Regla> ReglasAuto() {
       CPU_SET(c, &prime);
     } else {
       CPU_SET(c, &resto);
-      if (valor[c] == segundo) {
+      // Con tres o mas escalones, incluir todos los medianos (por ejemplo,
+      // A710 y A715), sin los pequenos. Con dos, usar el segundo escalon.
+      if (valor[c] > menor || segundo == menor) {
         CPU_SET(c, &medios);
       }
     }
@@ -274,7 +287,7 @@ std::vector<Regla> ReglasAuto() {
     // Un solo prime: los hilos se lo quitarian unos a otros. El principal se
     // lo queda (la ganancia medida venia de el: el de la GPU ya corria en un
     // prime sin fijar) y GPU y presentacion, al escalon siguiente, que comparten con
-    // los demas hilos.
+    // los demas hilos calientes.
     reglas.push_back(ReglaDe("GPU Commands", medios));
     reglas.push_back(ReglaDe("Guest Output Pa", medios));
     reglas.push_back(ReglaDe("Main XThread", prime));
@@ -284,6 +297,9 @@ std::vector<Regla> ReglasAuto() {
                 "los hilos de GPU, presentacion y principal",
                 numPrime);
     return reglas;
+  }
+  for (const char* nombre : {"XThread", "Audio", "AAudio", "XMA"}) {
+    reglas.push_back(ReglaDe(nombre, medios));
   }
   Regla comodin;
   comodin.nucleos = resto;
@@ -296,7 +312,8 @@ std::vector<Regla> ReglasAuto() {
 
 class Vigilante {
  public:
-  explicit Vigilante(std::vector<Regla> reglas) : reglas_(std::move(reglas)) {
+  Vigilante(std::vector<Regla> reglas, bool autoPendiente)
+      : reglas_(std::move(reglas)), autoPendiente_(autoPendiente) {
     hilo_ = std::thread([this]() { Bucle(); });
   }
 
@@ -311,17 +328,39 @@ class Vigilante {
     }
   }
 
+  void Pausar(bool pausa) {
+    {
+      std::lock_guard<std::mutex> lock(m_);
+      pausado_ = pausa;
+    }
+    cv_.notify_all();
+  }
+
  private:
   void Bucle() {
     // Si no, heredaria el nombre de quien lo crea ("SDLThread") y se
     // confundiria con el al medir.
     pthread_setname_np(pthread_self(), "TS4 afinidad");
-    while (true) {
-      Pasada();
-      std::unique_lock<std::mutex> lock(m_);
-      if (cv_.wait_for(lock, kIntervalo, [this]() { return parar_; })) {
+    // El mismo mutex cubre la pasada: al terminar Pausar no queda un sondeo
+    // en curso. En pausa se espera sin temporizador; al volver se aplica ya.
+    std::unique_lock<std::mutex> lock(m_);
+    while (!parar_) {
+      cv_.wait(lock, [this]() { return parar_ || !pausado_; });
+      if (parar_) {
         return;
       }
+      if (autoPendiente_) {
+        bool completos;
+        reglas_ = ReglasAuto(completos);
+        autoPendiente_ = !completos;
+        if (completos && reglas_.empty()) {
+          return;
+        }
+      }
+      if (!reglas_.empty()) {
+        Pasada();
+      }
+      cv_.wait_for(lock, kIntervalo, [this]() { return parar_ || pausado_; });
     }
   }
 
@@ -378,11 +417,13 @@ class Vigilante {
     closedir(dir);
   }
 
-  const std::vector<Regla> reglas_;
+  std::vector<Regla> reglas_;
+  bool autoPendiente_;
   std::thread hilo_;
   std::mutex m_;
   std::condition_variable cv_;
   bool parar_ = false;
+  bool pausado_ = false;
   // Solo para no repetir las lineas del log. Los toca unicamente el vigilante.
   std::set<std::string> anunciados_;
   std::set<pid_t> fallidos_;
@@ -392,13 +433,21 @@ void BorrarVigilante::operator()(Vigilante* v) const {
   delete v;
 }
 
+void Pausar(Vigilante* vigilante, bool pausa) {
+  if (vigilante) {
+    vigilante->Pausar(pausa);
+  }
+}
+
 VigilantePtr Arrancar() {
   const std::string texto = Recortar(REXCVAR_GET(thread_affinity));
   if (texto.empty()) {
     return nullptr;
   }
-  std::vector<Regla> reglas = texto == "auto" ? ReglasAuto() : LeerReglas(texto);
-  if (reglas.empty()) {
+  bool completos = true;
+  std::vector<Regla> reglas = texto == "auto" ? ReglasAuto(completos) : LeerReglas(texto);
+  const bool autoPendiente = texto == "auto" && !completos;
+  if (reglas.empty() && !autoPendiente) {
     return nullptr;
   }
   std::string resumen;
@@ -408,8 +457,16 @@ VigilantePtr Arrancar() {
     }
     resumen += r.texto;
   }
+  if (autoPendiente) {
+    resumen = "faltan datos de CPU; se reintenta cada 2 s";
+  }
   REXLOG_INFO("[afinidad] '{}' -> {}", texto, resumen);
-  return VigilantePtr(new Vigilante(std::move(reglas)));
+  try {
+    return VigilantePtr(new Vigilante(std::move(reglas), autoPendiente));
+  } catch (const std::system_error& e) {
+    REXLOG_WARN("[afinidad] no se pudo crear el vigilante; se sigue sin el: {}", e.what());
+    return nullptr;
+  }
 }
 
 }  // namespace topspin4::afinidad

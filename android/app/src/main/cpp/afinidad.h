@@ -18,4 +18,7 @@ using VigilantePtr = std::unique_ptr<Vigilante, BorrarVigilante>;
 // vigilante. Devuelve nullptr si no hay nada que hacer. Destruirlo lo para.
 VigilantePtr Arrancar();
 
+// Suspende los sondeos sin temporizador; al reanudar repone las mascaras.
+void Pausar(Vigilante* vigilante, bool pausa);
+
 }  // namespace topspin4::afinidad

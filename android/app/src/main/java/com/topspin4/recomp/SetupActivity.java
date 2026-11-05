@@ -154,6 +154,17 @@ public final class SetupActivity extends Activity {
             catch (IOException e) { error(e); }
         });
         agregar(contador);
+        Switch afinidad = new Switch(this);
+        afinidad.setText("Fijar hilos a núcleos de alto rendimiento");
+        afinidad.setTextColor(Interfaz.TEXTO);
+        afinidad.setMinHeight(dp(52));
+        afinidad.setChecked(ajustes.fijarHilos());
+        afinidad.setEnabled(!ocupado);
+        afinidad.setOnCheckedChangeListener((boton, valor) -> {
+            try { ajustes.fijarHilos(valor); }
+            catch (IOException e) { error(e); }
+        });
+        agregar(afinidad);
         ayuda("Los cambios se aplican al iniciar la próxima partida. La pantalla usa su mayor tasa disponible.");
     }
 
