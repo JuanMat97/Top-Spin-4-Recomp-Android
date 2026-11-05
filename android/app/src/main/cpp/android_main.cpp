@@ -25,6 +25,8 @@
 #include <rex/ui/windowed_app.h>
 #include <rex/ui/windowed_app_context_sdl.h>
 
+#include "afinidad.h"
+
 namespace {
 
 std::string NativeLibraryFolder() {
@@ -78,7 +80,12 @@ int RunGame(int argc, char* argv[]) {
   }
   app->SetParsedArguments(std::move(options));
   const bool initialized = app->OnInitialize();
+  // El log ya esta iniciado; la primera pasada recoge los hilos existentes.
+  topspin4::afinidad::VigilantePtr vigilante =
+      initialized ? topspin4::afinidad::Arrancar() : topspin4::afinidad::VigilantePtr();
   const int result = initialized ? context.RunMainMessageLoop() : EXIT_FAILURE;
+  // Parar el vigilante antes de desmontar la app y el log.
+  vigilante.reset();
   app->InvokeOnDestroy();
   return result;
 }

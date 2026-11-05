@@ -121,7 +121,7 @@ file(GLOB_RECURSE TOPSPIN4_HOST_SOURCES CONFIGURE_DEPENDS "${TOPSPIN4_REPO}/src/
 list(FILTER TOPSPIN4_HOST_SOURCES EXCLUDE REGEX
     "/(d3d/sink|settings/main_menu_sink|load_flash_sink|cutaway_rate_sink|movie_clock_hook|persist_display_hook|settings/main_menu_rows_hooks|load_flash_hooks|cutaway_rate_hooks)\\.cpp$")
 
-add_library(main SHARED android_main.cpp ${TOPSPIN4_HOST_SOURCES})
+add_library(main SHARED android_main.cpp afinidad.cpp ${TOPSPIN4_HOST_SOURCES})
 target_sources(main PRIVATE "${TOPSPIN4_SDK_DIR}/src/ui/rex_app.cpp"
     "${TOPSPIN4_SDK_DIR}/src/graphics/pipeline/texture/util.cpp")
 target_include_directories(main PRIVATE "${TOPSPIN4_GEN_DIR}/boot" "${TOPSPIN4_SDK_DIR}/src/ui")

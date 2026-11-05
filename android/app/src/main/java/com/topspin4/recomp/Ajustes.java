@@ -50,6 +50,8 @@ final class Ajustes {
         a.add("--gpu_plugin=xenos");
         a.add("--gpu_backend=vulkan");
         a.add("--fullscreen=true");
+        // El principal al prime; GPU y presentacion a los grandes, y el resto fuera del prime.
+        a.add("--thread_affinity=auto");
         a.add("--resolution_scale=" + escala());
         String[] efectos = {"fsr", "cas", "bilinear"};
         a.add("--present_effect=" + efectos[escalado()]);
