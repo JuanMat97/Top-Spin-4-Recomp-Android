@@ -284,13 +284,16 @@ std::vector<Regla> ReglasAuto(bool& completos) {
       reglas.push_back(ReglaDe(nombre, prime));
     }
   } else {
-    // Un solo prime: los hilos se lo quitarian unos a otros. El principal se
-    // lo queda (la ganancia medida venia de el: el de la GPU ya corria en un
-    // prime sin fijar) y GPU y presentacion, al escalon siguiente, que comparten con
-    // los demas hilos calientes.
-    reglas.push_back(ReglaDe("GPU Commands", medios));
+    // Un solo prime: los hilos se lo quitarian unos a otros. En Top Spin 4 el
+    // cuello de botella es el procesador de comandos (simpleperf en el S23: un
+    // nucleo entero, mientras "Main XThread" casi no trabaja y el hilo que
+    // corre el juego desde xstart se llama "Thread-N"). El prime es para la GPU;
+    // presentacion, el principal y ese hilo del juego van al escalon siguiente,
+    // que antes los dejaba caer en los pequenos.
+    reglas.push_back(ReglaDe("GPU Commands", prime));
     reglas.push_back(ReglaDe("Guest Output Pa", medios));
-    reglas.push_back(ReglaDe("Main XThread", prime));
+    reglas.push_back(ReglaDe("Main XThread", medios));
+    reglas.push_back(ReglaDe("Thread-", medios));
   }
   if (pocosGrandes) {
     REXLOG_INFO("[afinidad] auto: {} nucleos grandes y el resto pequenos; solo se fijan "
