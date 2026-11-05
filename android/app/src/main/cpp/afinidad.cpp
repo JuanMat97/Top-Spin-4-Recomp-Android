@@ -291,6 +291,7 @@ std::vector<Regla> ReglasAuto(bool& completos) {
     // presentacion, el principal y ese hilo del juego van al escalon siguiente,
     // que antes los dejaba caer en los pequenos.
     reglas.push_back(ReglaDe("GPU Commands", prime));
+    reglas.push_back(ReglaDe("GPU Submit", medios));
     reglas.push_back(ReglaDe("Guest Output Pa", medios));
     reglas.push_back(ReglaDe("Main XThread", medios));
     reglas.push_back(ReglaDe("Thread-", medios));
