@@ -1,7 +1,10 @@
 package com.topspin4.recomp;
 
+import android.app.Activity;
+import android.app.Application;
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
@@ -14,6 +17,7 @@ import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbInterface;
 import android.hardware.usb.UsbManager;
 import android.os.Build;
+import android.os.Bundle;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
@@ -23,7 +27,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Mando multitáctil y editor: coordenadas normalizadas, tamaño y opacidad. */
-public final class TouchControllerView extends View implements InputManager.InputDeviceListener {
+public final class TouchControllerView extends View implements InputManager.InputDeviceListener,
+        Application.ActivityLifecycleCallbacks {
     private final SharedPreferences preferencias;
     private final boolean editando;
     private final List<Control> controles = new ArrayList<>();
@@ -31,7 +36,8 @@ public final class TouchControllerView extends View implements InputManager.Inpu
     private final RectF rect = new RectF();
     private final InputManager input;
     private final UsbManager usb;
-    private boolean mandoFisico;
+    private final Activity actividad;
+    private boolean mandoFisico, pausado;
     private int seleccionado, arrastre = -1;
     private float opacidad, seguroIzq, seguroDer, seguroArriba, seguroAbajo;
     private final BroadcastReceiver cambiosUsb = new BroadcastReceiver() {
@@ -48,6 +54,11 @@ public final class TouchControllerView extends View implements InputManager.Inpu
         preferencias = ctx.getSharedPreferences("topspin4_controles", Context.MODE_PRIVATE);
         input = (InputManager) ctx.getSystemService(Context.INPUT_SERVICE);
         usb = (UsbManager) ctx.getSystemService(Context.USB_SERVICE);
+        Context base = ctx;
+        while (base instanceof ContextWrapper && !(base instanceof Activity)) {
+            base = ((ContextWrapper) base).getBaseContext();
+        }
+        actividad = base instanceof Activity ? (Activity) base : null;
         setContentDescription(editando ? "Vista previa de controles. Arrastrá un control o usá Ajustar." : "Mando táctil de tenis");
         setFocusable(editando);
         restaurar();
@@ -171,7 +182,7 @@ public final class TouchControllerView extends View implements InputManager.Inpu
     }
 
     @Override public boolean onTouchEvent(MotionEvent evento) {
-        if (!editando && mandoFisico) return false;
+        if (!editando && (mandoFisico || pausado || !hasWindowFocus())) return false;
         int accion = evento.getActionMasked(), i = evento.getActionIndex(), id = evento.getPointerId(i);
         if (accion == MotionEvent.ACTION_DOWN || accion == MotionEvent.ACTION_POINTER_DOWN) {
             Control c = tocar(evento.getX(i), evento.getY(i));
@@ -233,13 +244,18 @@ public final class TouchControllerView extends View implements InputManager.Inpu
     }
 
     public void disconnect() {
-        clearInput();
-        if (!editando) TouchControllerBridge.enviar(-1, 0, 0, 0, 0);
+        for (Control c : controles) c.soltar();
+        arrastre = -1;
+        if (!editando) TouchControllerBridge.reiniciar();
+        invalidate();
     }
 
     private void enviar() {
         if (editando) return;
-        if (mandoFisico) { TouchControllerBridge.enviar(-1, 0, 0, 0, 0); return; }
+        if (mandoFisico || pausado || !isShown() || getWindowVisibility() != VISIBLE || !hasWindowFocus()) {
+            TouchControllerBridge.reiniciar();
+            return;
+        }
         int botones = 0;
         float lx = 0, ly = 0, lt = 0, rt = 0;
         for (Control c : controles) {
@@ -288,6 +304,7 @@ public final class TouchControllerView extends View implements InputManager.Inpu
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         if (!editando) {
+            if (actividad != null) actividad.getApplication().registerActivityLifecycleCallbacks(this);
             if (input != null) input.registerInputDeviceListener(this, null);
             IntentFilter filtro = new IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED);
             filtro.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
@@ -300,13 +317,52 @@ public final class TouchControllerView extends View implements InputManager.Inpu
     }
 
     @Override protected void onDetachedFromWindow() {
+        disconnect();
         if (!editando) {
+            if (actividad != null) actividad.getApplication().unregisterActivityLifecycleCallbacks(this);
             if (input != null) input.unregisterInputDeviceListener(this);
             getContext().unregisterReceiver(cambiosUsb);
-            disconnect();
         }
         super.onDetachedFromWindow();
     }
+
+    @Override protected void onVisibilityChanged(View vista, int visibilidad) {
+        super.onVisibilityChanged(vista, visibilidad);
+        if (controles == null) return;
+        if (visibilidad != VISIBLE) disconnect();
+        else enviar();
+    }
+
+    @Override protected void onWindowVisibilityChanged(int visibilidad) {
+        super.onWindowVisibilityChanged(visibilidad);
+        if (controles == null) return;
+        if (visibilidad != VISIBLE) disconnect();
+        else enviar();
+    }
+
+    @Override public void onWindowFocusChanged(boolean conFoco) {
+        super.onWindowFocusChanged(conFoco);
+        if (!conFoco) disconnect();
+        else enviar();
+    }
+
+    @Override public void onActivityPaused(Activity actual) {
+        if (actual != actividad) return;
+        pausado = true;
+        disconnect();
+    }
+
+    @Override public void onActivityResumed(Activity actual) {
+        if (actual != actividad) return;
+        pausado = false;
+        enviar();
+    }
+
+    @Override public void onActivityCreated(Activity actual, Bundle estado) {}
+    @Override public void onActivityStarted(Activity actual) {}
+    @Override public void onActivityStopped(Activity actual) {}
+    @Override public void onActivitySaveInstanceState(Activity actual, Bundle estado) {}
+    @Override public void onActivityDestroyed(Activity actual) {}
 
     @Override public void onInputDeviceAdded(int id) { revisarMandos(); }
     @Override public void onInputDeviceChanged(int id) { revisarMandos(); }

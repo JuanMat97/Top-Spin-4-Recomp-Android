@@ -6,7 +6,7 @@
 
 namespace topspin4 {
 
-// Player 1 is one device: the first physical controller mixed with the touch state.
+// Player 1 keeps its physical controller; touch is the fallback while that slot is vacant.
 std::unique_ptr<rex::input::InputDriver> WrapTouchController(
     std::unique_ptr<rex::input::InputDriver> physical);
 
