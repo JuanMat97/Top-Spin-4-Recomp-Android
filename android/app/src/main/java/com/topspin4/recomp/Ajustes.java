@@ -72,8 +72,9 @@ final class Ajustes {
         a.add("--vsync=" + vsync());
         // Escenas del juego (repeticiones, primeros planos) a 60 en vez de 30, a su velocidad original.
         a.add("--ts4_cutaways_60=true");
-        // Subidas adelantadas apagadas: la revisión encontró que pueden corromper el primer dibujo.
-        a.add("--vulkan_adelantar_subidas=false");
+        // Subidas a memoria compartida y cargas de textura adelantadas al inicio del pase (evita cortes GMEM).
+        a.add("--vulkan_adelantar_subidas=true");
+        a.add("--vulkan_adelantar_texturas=true");
         a.add("--android_native_lib_dir=" + ctx.getApplicationInfo().nativeLibraryDir);
         a.add("--android_tmp_dir=" + ctx.getCacheDir().getAbsolutePath());
         if (turnip()) {
