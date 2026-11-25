@@ -1,7 +1,8 @@
 #!/bin/bash
 # Copia las .so del build nativo (c++_shared) a jniLibs y arma el APK release por Gradle.
 set -e -o pipefail
-WT=${WT:-/h/Projects/TopSpin/wt/android-port}
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WT=${WT:-$(cd "$SCRIPT_DIR/../.." && pwd)}
 NDK=/c/Users/juanm/AppData/Local/Android/Sdk/ndk/28.2.13676358
 OUT=$WT/out/android-native
 J=$WT/android/app/src/main/jniLibs/arm64-v8a

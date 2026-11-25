@@ -4,7 +4,7 @@ plugins {
 
 val repo: File = rootProject.projectDir.parentFile
 val sdkAndroid: File = providers.gradleProperty("topspin4.sdk").orNull?.let { file(it) }
-    ?: File("H:/Projects/TopSpin/sdk/rexglue-android-perf")
+    ?: rootProject.projectDir.resolve("../../../sdk/rexglue-android-perf").canonicalFile
 val sdlJava = File(sdkAndroid, "thirdparty/sdl3/android-project/app/src/main/java")
 val sinNativo = providers.gradleProperty("topspinSinNativo").orNull == "true"
 // Las .so ya compiladas en src/main/jniLibs (p. ej. desde out/android-native): sin el CMake de Gradle, pero se puede jugar.

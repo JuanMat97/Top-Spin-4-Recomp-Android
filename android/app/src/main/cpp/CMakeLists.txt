@@ -9,7 +9,9 @@ endif()
 set(TOPSPIN4_REPO "${CMAKE_CURRENT_SOURCE_DIR}/../../../../.." CACHE PATH
     "Raíz del worktree de Top Spin 4")
 get_filename_component(TOPSPIN4_REPO "${TOPSPIN4_REPO}" ABSOLUTE)
-set(TOPSPIN4_SDK_DIR "H:/Projects/TopSpin/sdk/rexglue-android" CACHE PATH
+set(_TOPSPIN4_DEFAULT_SDK "${TOPSPIN4_REPO}/../../sdk/rexglue-android-perf")
+get_filename_component(_TOPSPIN4_DEFAULT_SDK "${_TOPSPIN4_DEFAULT_SDK}" ABSOLUTE)
+set(TOPSPIN4_SDK_DIR "${_TOPSPIN4_DEFAULT_SDK}" CACHE PATH
     "SDK ReXGlue v0.10.0 parcheado para Android")
 set(TOPSPIN4_GEN_DIR "${TOPSPIN4_REPO}/generated-android")
 set(TOPSPIN4_JOBS_RECOMP 4 CACHE STRING "Fuentes generados que se compilan a la vez")

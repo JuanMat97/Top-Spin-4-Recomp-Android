@@ -9,8 +9,8 @@ import subprocess
 import sys
 
 NINJA = "C:/Users/juanm/AppData/Local/Android/Sdk/cmake/3.31.6/bin/ninja.exe"
-BASE = "H:/Projects/TopSpin/wt/android-port/"
-SDK = "H:/Projects/TopSpin/sdk/rexglue-android-perf/"
+BASE = str(__import__("pathlib").Path(__file__).resolve().parents[2]).replace("\\", "/") + "/"
+SDK = str(__import__("pathlib").Path(__file__).resolve().parents[4] / "sdk/rexglue-android-perf").replace("\\", "/") + "/"
 DONANTE = "android/app/src/main/cpp/android_main.cpp"
 
 
