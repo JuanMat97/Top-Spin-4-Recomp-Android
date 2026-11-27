@@ -79,6 +79,9 @@ final class Ajustes {
         a.add("--vulkan_cargas_pase=true");
         a.add("--vulkan_reusar_pase_transfer=true");
         a.add("--vulkan_recortar_area=true");
+        // Paso 4: resolve directo sin pasar por edram_buffer y omision de resolves repetidos sin cambios.
+        a.add("--vulkan_resolve_directo=true");
+        a.add("--vulkan_omitir_resolves_repetidos=true");
         a.add("--android_native_lib_dir=" + ctx.getApplicationInfo().nativeLibraryDir);
         a.add("--android_tmp_dir=" + ctx.getCacheDir().getAbsolutePath());
         if (turnip()) {
