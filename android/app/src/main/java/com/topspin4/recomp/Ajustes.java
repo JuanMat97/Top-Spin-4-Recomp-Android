@@ -75,6 +75,10 @@ final class Ajustes {
         // Subidas a memoria compartida y cargas de textura adelantadas al inicio del pase (evita cortes GMEM).
         a.add("--vulkan_adelantar_subidas=true");
         a.add("--vulkan_adelantar_texturas=true");
+        // Paso 3: reusar el pase siguiente para transfers EDRAM, optimizar cargas DONT_CARE/CLEAR y recortar renderArea.
+        a.add("--vulkan_cargas_pase=true");
+        a.add("--vulkan_reusar_pase_transfer=true");
+        a.add("--vulkan_recortar_area=true");
         a.add("--android_native_lib_dir=" + ctx.getApplicationInfo().nativeLibraryDir);
         a.add("--android_tmp_dir=" + ctx.getCacheDir().getAbsolutePath());
         if (turnip()) {
