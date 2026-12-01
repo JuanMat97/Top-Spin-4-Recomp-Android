@@ -22,6 +22,14 @@ inline constexpr uint32_t kSmallMachineCpus = 8;
 
 // logical_cpus as std::thread::hardware_concurrency() reports it (0: unknown).
 inline Workers ForPlay(uint32_t logical_cpus) {
+#if defined(__ANDROID__)
+  // Phones (S23: 8 cores, 3 of them little): one pipeline worker left draws skipped while
+  // pipelines compiled (5646 skips in the first minutes). Three compile in parallel; after the
+  // first session the pipeline store makes them idle.
+  if (logical_cpus >= 6) {
+    return {3, 2};
+  }
+#endif
   if (logical_cpus <= kSmallMachineCpus) {
     return {1, 1};
   }

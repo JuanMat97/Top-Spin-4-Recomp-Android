@@ -589,7 +589,15 @@ image_quality::DeviceLimits LimitsOf(const VulkanDevice& device) {
        .sampled_color = p.sampledImageColorSampleCounts,
        .sampled_depth = p.sampledImageDepthSampleCounts,
        .sampled_stencil = p.sampledImageStencilSampleCounts,
+#if defined(__ANDROID__)
+       // Android/Adreno: the game's 2x MSAA targets drew the 3D scene black; until the
+       // multisampled path is fixed there, draw single-sampled (also cheaper on a tiler).
+       .debug_max_samples = REXCVAR_GET(ts4_native_debug_max_samples)
+                                ? REXCVAR_GET(ts4_native_debug_max_samples)
+                                : 1u});
+#else
        .debug_max_samples = REXCVAR_GET(ts4_native_debug_max_samples)});
+#endif
   REXLOG_INFO("image quality: render targets can have {} samples{}; texture sharpness bias "
               "limit {}",
               SampleCountsText(limits.sample_counts),
