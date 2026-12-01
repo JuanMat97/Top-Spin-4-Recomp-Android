@@ -34,3 +34,4 @@ __pycache__/
 /scripts/arcdump/bin/
 /scripts/arcdump/obj/
 /generated-android/
+android/app/src/main/assets/topspin4.shaderpack

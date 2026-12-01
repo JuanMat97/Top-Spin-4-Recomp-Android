@@ -39,6 +39,7 @@ public final class GameActivity extends SDLActivity {
 
     @Override protected void onCreate(Bundle estado) {
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        prepararNativo();
         ArrayList<String> lista = new ArrayList<>();
         String[] ajustes = getIntent().getStringArrayExtra(EXTRA_ARGUMENTOS);
         if (ajustes != null) lista.addAll(Arrays.asList(ajustes));
@@ -98,6 +99,40 @@ public final class GameActivity extends SDLActivity {
             Interfaz.inmersiva(this);
             mayorTasa();
             if (mando != null) mando.revisarMandos();
+        }
+    }
+
+    // El renderer Native necesita el shader pack en cache/xenos (viaja como asset del APK) y en el
+    // S23 va a escala 1x; si el jugador elige otra escala en el menú, se respeta.
+    private void prepararNativo() {
+        File pack = new File(getCacheDir(), "xenos/topspin4.shaderpack");
+        try (java.io.InputStream in = getAssets().open("topspin4.shaderpack")) {
+            java.io.ByteArrayOutputStream datos = new java.io.ByteArrayOutputStream(1 << 22);
+            byte[] buf = new byte[1 << 16];
+            for (int n; (n = in.read(buf)) > 0; ) datos.write(buf, 0, n);
+            if (!pack.isFile() || pack.length() != datos.size()) {
+                File tmp = new File(pack.getPath() + ".tmp");
+                tmp.getParentFile().mkdirs();
+                try (java.io.OutputStream out = new java.io.FileOutputStream(tmp)) {
+                    datos.writeTo(out);
+                }
+                if (!tmp.renameTo(pack)) Log.w("TopSpin4", "no se pudo instalar el shader pack");
+            }
+        } catch (IOException e) {
+            Log.w("TopSpin4", "shader pack del APK: " + e);
+        }
+        File toml = new File(getFilesDir(), "userdata/topspin4.settings.toml");
+        try {
+            String texto = toml.isFile()
+                    ? new String(java.nio.file.Files.readAllBytes(toml.toPath()), "UTF-8") : "version = 2\n";
+            if (!texto.contains("ts4_resolution_scale")) {
+                toml.getParentFile().mkdirs();
+                if (!texto.endsWith("\n")) texto += "\n";
+                java.nio.file.Files.write(toml.toPath(),
+                        (texto + "ts4_resolution_scale = \"1\"\n").getBytes("UTF-8"));
+            }
+        } catch (IOException e) {
+            Log.w("TopSpin4", "escala por defecto: " + e);
         }
     }
 

@@ -649,7 +649,13 @@ image_quality::Plan MakeImagePlan() {
 // The samples a target the game creates on this surface gets.
 VkSampleCountFlagBits TargetSamples(uint32_t surface_info) {
   const uint32_t guest = uint32_t(GuestSamples(surface_info));
+#if defined(__ANDROID__)
+  // Adreno: the game's own 2x targets draw the 3D scene black (training court); single-sampled
+  // they show, and cost less on a tiler.
+  const uint32_t samples = 1;
+#else
   const uint32_t samples = g.plan.SamplesFor(guest);
+#endif
   g.msaa_raised = g.msaa_raised || samples > guest;
   // Any target given fewer samples than asked, the game's own 2x under Original included.
   const uint32_t asked = g.plan.AskedSamples(guest);
