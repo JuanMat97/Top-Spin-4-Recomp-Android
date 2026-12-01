@@ -106,10 +106,11 @@ public final class GameActivity extends SDLActivity {
         Display display = getWindowManager().getDefaultDisplay();
         Display.Mode mejor = display.getMode();
         for (Display.Mode modo : display.getSupportedModes()) {
-            // Solo la resolución actual: buscar la tasa máxima no debe bajar la resolución.
+            // Solo la resolución actual, y la tasa más cercana a 60 Hz: el juego entrega 60 cuadros
+            // y a 120 Hz cada cuadro dura 2 o 3 refrescos (16,7 o 25 ms), lo que se ve a tirones.
             if (modo.getPhysicalWidth() == mejor.getPhysicalWidth()
                     && modo.getPhysicalHeight() == mejor.getPhysicalHeight()
-                    && modo.getRefreshRate() > mejor.getRefreshRate()) mejor = modo;
+                    && Math.abs(modo.getRefreshRate() - 60f) < Math.abs(mejor.getRefreshRate() - 60f)) mejor = modo;
         }
         WindowManager.LayoutParams p = getWindow().getAttributes();
         p.preferredDisplayModeId = mejor.getModeId();

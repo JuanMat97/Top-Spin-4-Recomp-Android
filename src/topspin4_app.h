@@ -163,12 +163,9 @@ class TopSpin4App : public rex::ReXApp {
         REXLOG_INFO("Settings: brought up to version {}", settings::CurrentVersion());
       }
     }
+    // Android too: Native is what makes the S23 fast (Classic emulates the Xenos GPU and its EDRAM).
     const settings::RendererChoice renderer =
-#if defined(__ANDROID__)
-        settings::ChooseRenderer(REXCVAR_GET(ts4_renderer), false);
-#else
         settings::ChooseRenderer(REXCVAR_GET(ts4_renderer), true);
-#endif
     if (!renderer.note.empty()) {
       REXLOG_WARN("{}", renderer.note);
     }
