@@ -30,6 +30,7 @@ DECLARE_REX_FUNC(sub_888048F0);
 DECLARE_REX_FUNC(sub_88778FA0);
 DECLARE_REX_FUNC(sub_881EC108);
 DECLARE_REX_FUNC(sub_887C3370);
+DECLARE_REX_FUNC(sub_887B6CA8);
 DECLARE_REX_FUNC(sub_8819A5C8);
 DECLARE_REX_FUNC(sub_8819BAD0);
 DECLARE_REX_FUNC(sub_88151AE0);
@@ -237,6 +238,17 @@ REX_HOOK_RAW(sub_8877A338) {
   }
   __imp__sub_8877A338(ctx, base);
   if (FirstHit(first)) Log("main menu rows: Is3DAccessible is called, armed");
+  // Desbloquear todo: the game's own ts4_script_debug_unlock_all (887B6CA8, no arguments), once,
+  // when the profile is loaded (0x88D459D4 is its pointer, which 887B6CA8 reads); retried at the
+  // next main menu if it is not yet.
+  static bool unlocked = false;
+  const auto unlock_all = menu::GetMenuSink().unlock_all;
+  if (!unlocked && unlock_all && unlock_all() && REX_LOAD_U32(0x88D459D4) != 0) {
+    rex::CallFrame f(ctx);
+    sub_887B6CA8(f.ctx, base);
+    unlocked = true;
+    Log("desbloquear todo: ts4_script_debug_unlock_all ejecutada");
+  }
 }
 
 // Pam.PPrint(text): a Lua C function, a no-op in retail.

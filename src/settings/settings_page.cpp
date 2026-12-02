@@ -23,6 +23,8 @@
 #include "settings/page_style.h"
 #include "settings/registry.h"
 
+REXCVAR_DECLARE(bool, ts4_desbloquear_todo);
+
 namespace topspin4::settings {
 
 namespace {
@@ -583,6 +585,7 @@ void Configure(rex::ui::ImGuiDrawer* drawer, rex::input::InputSystem* input,
   menu_sink.open_page = OpenFromMenuRow;
   menu_sink.exit_to_desktop = ExitFromMenuRow;
   menu_sink.log = LogMenuRow;
+  menu_sink.unlock_all = [] { return REXCVAR_GET(ts4_desbloquear_todo); };
   rex::ui::RegisterBind("bind_ts4_settings_page", "F4", "Open the PC SETTINGS page", Toggle);
 }
 

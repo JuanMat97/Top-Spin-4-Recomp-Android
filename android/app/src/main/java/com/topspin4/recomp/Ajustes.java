@@ -33,8 +33,17 @@ final class Ajustes {
         return valor == 2 || valor == 4 ? valor : 0;
     }
     void msaa(int valor) throws IOException { guardar(p.edit().putInt("msaa", valor == 2 || valor == 4 ? valor : 0)); }
+    int idioma() {
+        int valor = p.getInt("idioma", 5);
+        return valor == 1 || valor == 3 || valor == 4 || valor == 6 ? valor : 5;
+    }
+    void idioma(int valor) throws IOException {
+        guardar(p.edit().putInt("idioma", valor == 1 || valor == 3 || valor == 4 || valor == 6 ? valor : 5));
+    }
     boolean vsync() { return p.getBoolean("vsync", true); }
     void vsync(boolean valor) throws IOException { guardar(p.edit().putBoolean("vsync", valor)); }
+    boolean desbloquearTodo() { return p.getBoolean("desbloquear_todo", false); }
+    void desbloquearTodo(boolean valor) throws IOException { guardar(p.edit().putBoolean("desbloquear_todo", valor)); }
     boolean contadorFps() { return p.getBoolean("contador_fps", true); }
     void contadorFps(boolean valor) throws IOException { guardar(p.edit().putBoolean("contador_fps", valor)); }
     boolean fijarHilos() { return p.getBoolean("fijar_hilos", true); }
@@ -70,6 +79,8 @@ final class Ajustes {
         // El anfitrion dibuja con 1 muestra; la EDRAM del juego sigue en 4x (menos carga de GPU).
         a.add("--gpu_msaa_anfitrion=1");
         a.add("--vsync=" + vsync());
+        a.add("--ts4_desbloquear_todo=" + desbloquearTodo());
+        a.add("--user_language=" + idioma());
         // Escenas del juego (repeticiones, primeros planos) a 60 en vez de 30, a su velocidad original.
         a.add("--ts4_cutaways_60=true");
         // Subidas a memoria compartida y cargas de textura adelantadas al inicio del pase (evita cortes GMEM).

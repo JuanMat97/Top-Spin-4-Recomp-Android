@@ -16,6 +16,9 @@ struct MenuSink {
   void (*exit_to_desktop)();
   // A line for the log: the hooks' first hits, so a run confirms the route.
   void (*log)(const char* message);
+  // ts4_desbloquear_todo: run the game's debug unlock once at the main menu. Read on the guest
+  // thread.
+  bool (*unlock_all)();
 };
 
 TS4_D3D_SINK_API MenuSink& GetMenuSink();

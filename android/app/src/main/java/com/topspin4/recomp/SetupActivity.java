@@ -141,6 +141,8 @@ public final class SetupActivity extends Activity {
         opciones("Escalado", new String[]{"FSR 1", "CAS", "Bilineal"},
                 new int[]{0, 1, 2}, ajustes.escalado(), ajustes::escalado);
         opciones("MSAA", new String[]{"Apagado", "2×", "4×"}, new int[]{0, 2, 4}, ajustes.msaa(), ajustes::msaa);
+        opciones("Idioma del juego", new String[]{"Español", "English", "Français", "Deutsch", "Italiano"},
+                new int[]{5, 1, 4, 3, 6}, ajustes.idioma(), ajustes::idioma);
         Switch vsync = new Switch(this);
         vsync.setText("Sincronización vertical (vsync)");
         vsync.setTextColor(Interfaz.TEXTO);
@@ -152,6 +154,17 @@ public final class SetupActivity extends Activity {
             catch (IOException e) { error(e); }
         });
         agregar(vsync);
+        Switch desbloquear = new Switch(this);
+        desbloquear.setText("Desbloquear todo (jugadores, ropa, raquetas, canchas)");
+        desbloquear.setTextColor(Interfaz.TEXTO);
+        desbloquear.setMinHeight(dp(52));
+        desbloquear.setChecked(ajustes.desbloquearTodo());
+        desbloquear.setEnabled(!ocupado);
+        desbloquear.setOnCheckedChangeListener((boton, valor) -> {
+            try { ajustes.desbloquearTodo(valor); }
+            catch (IOException e) { error(e); }
+        });
+        agregar(desbloquear);
         Switch contador = new Switch(this);
         contador.setText("Contador de FPS en pantalla");
         contador.setTextColor(Interfaz.TEXTO);

@@ -47,6 +47,12 @@ REXCVAR_DEFINE_BOOL(ts4_cutaways_60, false, "TopSpin4",
                     "60 fps instead of 30, at their original speed")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
+// Unlock everything (main_menu_rows_hooks.cpp): runs the game's own debug unlock once, when the
+// main menu is built with the profile loaded.
+REXCVAR_DEFINE_BOOL(ts4_desbloquear_todo, false, "TopSpin4",
+                    "Desbloquea todo el contenido una vez al llegar al menú principal")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 // Controller remapping (ticket 24, pad_bindings.h): the physical input that drives each input
 // the game sees. Read when the input system is built (remapped_input.cpp).
 #define TS4_PAD_BINDING(input)                                                                 \

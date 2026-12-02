@@ -70,6 +70,23 @@ public final class GameActivity extends SDLActivity {
             Toast.makeText(this, "No se pudieron preparar las carpetas del juego: " + e.getMessage(), Toast.LENGTH_LONG).show();
             finish();
         }
+        // Variables de prueba sin recompilar ni pasar por el launcher: una por línea
+        // (--nombre=valor) en files/argumentos-extra.txt; reemplazan a las del launcher con el
+        // mismo nombre (CLI11 rechaza un cvar repetido).
+        File extra = new File(getFilesDir(), "argumentos-extra.txt");
+        if (extra.isFile()) {
+            try {
+                for (String linea : java.nio.file.Files.readAllLines(extra.toPath())) {
+                    final String arg = linea.trim();
+                    if (!arg.startsWith("--")) continue;
+                    final String nombre = arg.contains("=") ? arg.substring(0, arg.indexOf('=') + 1) : arg;
+                    lista.removeIf(a -> a.equals(arg) || a.startsWith(nombre) || a.equals(nombre.replace("=", "")));
+                    lista.add(arg);
+                }
+            } catch (IOException e) {
+                Log.w("TS4", "No se pudo leer argumentos-extra.txt: " + e.getMessage());
+            }
+        }
         argumentos = lista.toArray(new String[0]);
         super.onCreate(estado);
         if (isFinishing() || mLayout == null) return;
