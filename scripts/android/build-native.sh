@@ -20,6 +20,7 @@ if [ ! -f $OUT/build.ninja ] || [ ! -f $OUT/CMakeCache.txt ]; then
     "-DTOPSPIN4_XENOSRECOMP_THIRDPARTY=$WT_WIN/.tools/xenosrecomp/thirdparty" \
     -DTOPSPIN4_JOBS_RECOMP=4 $EXTRA_CMAKE || { echo "CONFIGURE FALLO"; exit 1; }
 fi
+[ -n "$SOLO_CONFIGURAR" ] && exit 0
 start=$(date +%s)
 "$CMAKE" --build $OUT 2>&1 | grep -E "error|Error|FAILED|warning: .*shared|^\[[0-9]+/[0-9]+\]" | awk 'NR%50==1 || /rror|FAILED/' 
 rc=${PIPESTATUS[0]}
