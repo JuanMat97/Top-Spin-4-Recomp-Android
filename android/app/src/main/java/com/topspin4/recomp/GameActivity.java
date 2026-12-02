@@ -138,19 +138,6 @@ public final class GameActivity extends SDLActivity {
         } catch (IOException e) {
             Log.w("TopSpin4", "shader pack del APK: " + e);
         }
-        File toml = new File(getFilesDir(), "userdata/topspin4.settings.toml");
-        try {
-            String texto = toml.isFile()
-                    ? new String(java.nio.file.Files.readAllBytes(toml.toPath()), "UTF-8") : "version = 2\n";
-            if (!texto.contains("ts4_resolution_scale")) {
-                toml.getParentFile().mkdirs();
-                if (!texto.endsWith("\n")) texto += "\n";
-                java.nio.file.Files.write(toml.toPath(),
-                        (texto + "ts4_resolution_scale = \"1\"\n").getBytes("UTF-8"));
-            }
-        } catch (IOException e) {
-            Log.w("TopSpin4", "escala por defecto: " + e);
-        }
     }
 
     @SuppressWarnings("deprecation")

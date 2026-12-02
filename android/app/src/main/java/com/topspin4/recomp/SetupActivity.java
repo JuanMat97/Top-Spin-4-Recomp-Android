@@ -26,7 +26,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class SetupActivity extends Activity {
-    private static final int PEDIR_ISO = 1, PEDIR_TU1 = 2, PEDIR_DRIVER = 3;
+    private static final int PEDIR_ISO = 1, PEDIR_TU1 = 2, PEDIR_DRIVER = 3, PEDIR_EXPORTAR = 4, PEDIR_IMPORTAR = 5;
     private final ExecutorService trabajo = Executors.newSingleThreadExecutor();
     private Ajustes ajustes;
     private LinearLayout contenido;
@@ -35,7 +35,7 @@ public final class SetupActivity extends Activity {
     // Pruebas de rendimiento por adb: am start ... --ez jugar_ya true --esa cvars_extra "--a=1,--b=2".
     private String[] cvarsExtra;
     private String aviso = "Elegí tu ISO y la actualización TU1 para preparar la cancha.";
-    private static final String[] SECCIONES = {"Jugar", "Ajustes", "Controles", "Driver (Turnip)"};
+    private static final String[] SECCIONES = {"Jugar", "Ajustes", "Partidas", "Controles", "Driver (Turnip)"};
 
     @Override protected void onCreate(Bundle estado) {
         super.onCreate(estado);
@@ -119,7 +119,8 @@ public final class SetupActivity extends Activity {
         estado.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         if (seccion == 0) pantallaJugar();
         else if (seccion == 1) pantallaAjustes();
-        else if (seccion == 2) pantallaControles();
+        else if (seccion == 2) pantallaPartidas();
+        else if (seccion == 3) pantallaControles();
         else pantallaDriver();
     }
 
@@ -135,7 +136,8 @@ public final class SetupActivity extends Activity {
     }
 
     private void pantallaAjustes() {
-        opciones("Resolución interna", new String[]{"720p", "1440p"}, new int[]{1, 2}, ajustes.escala(), ajustes::escala);
+        opciones("Resolución interna", new String[]{"Nativa (" + Ajustes.pantallaReal(this) + ")", "720p", "1080p", "1440p"}, new int[]{0, 720, 1080, 1440}, ajustes.resolucion(), ajustes::resolucion);
+        opciones("Pantalla", new String[]{"Completa (sin estirar)", "16:9 (original)"}, new int[]{0, 1}, ajustes.pantalla(), ajustes::pantalla);
         opciones("Resolución de salida", new String[]{"720p", "1080p", "1440p"},
                 new int[]{720, 1080, 1440}, ajustes.salida(), ajustes::salida);
         opciones("Escalado", new String[]{"FSR 1", "CAS", "Bilineal"},
@@ -188,6 +190,26 @@ public final class SetupActivity extends Activity {
         });
         agregar(afinidad);
         ayuda("Los cambios se aplican al iniciar la próxima partida. La pantalla usa su mayor tasa disponible.");
+    }
+
+    private void pantallaPartidas() {
+        tarjeta("RESPALDO", "Tus partidas, perfiles y ajustes del juego (files/userdata)");
+        accion("Exportar partidas (ZIP)", true, () -> {
+            Intent selector = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            selector.addCategory(Intent.CATEGORY_OPENABLE);
+            selector.setType("application/zip");
+            selector.putExtra(Intent.EXTRA_TITLE, "topspin4-partidas-" +
+                    new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(new java.util.Date()) + ".zip");
+            startActivityForResult(selector, PEDIR_EXPORTAR);
+        });
+        accion("Importar partidas (ZIP)", false, () -> {
+            new AlertDialog.Builder(this)
+                    .setMessage("Importar reemplaza las partidas actuales. ¿Seguir?")
+                    .setPositiveButton("Importar", (d, w) -> elegir(PEDIR_IMPORTAR))
+                    .setNegativeButton("Cancelar", null)
+                    .show();
+        });
+        ayuda("Exportá antes de desinstalar o de cambiar de teléfono. Importar reemplaza las partidas de este teléfono.");
     }
 
     private void pantallaControles() {
@@ -261,6 +283,16 @@ public final class SetupActivity extends Activity {
                 Drivers driver = Drivers.importar(this, uri);
                 ajustes.turnip(true);
                 return "Driver importado: " + driver.nombre;
+            });
+        } else if (peticion == PEDIR_EXPORTAR) {
+            ejecutar("Exportando partidas…", () -> {
+                int n = Respaldo.exportar(this, uri);
+                return "Partidas exportadas: " + n + " archivos.";
+            });
+        } else if (peticion == PEDIR_IMPORTAR) {
+            ejecutar("Importando partidas…", () -> {
+                int n = Respaldo.importar(this, uri);
+                return "Partidas importadas: " + n + " archivos.";
             });
         }
     }

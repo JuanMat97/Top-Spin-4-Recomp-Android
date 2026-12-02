@@ -16,8 +16,6 @@ final class Ajustes {
     void iso(String uri, String nombre) throws IOException {
         guardar(p.edit().putString("iso", uri).putString("nombre_iso", nombre));
     }
-    int escala() { return p.getInt("escala", 1) == 2 ? 2 : 1; }
-    void escala(int valor) throws IOException { guardar(p.edit().putInt("escala", valor == 2 ? 2 : 1)); }
     int salida() {
         int valor = p.getInt("salida", 1080);
         return valor == 720 || valor == 1440 ? valor : 1080;
@@ -51,6 +49,56 @@ final class Ajustes {
     boolean turnip() { return p.getBoolean("turnip", false); }
     void turnip(boolean valor) throws IOException { guardar(p.edit().putBoolean("turnip", valor)); }
 
+    int resolucion() {
+        int valor = p.getInt("resolucion", 0);
+        return valor == 720 || valor == 1080 || valor == 1440 ? valor : 0;
+    }
+    void resolucion(int valor) throws IOException {
+        guardar(p.edit().putInt("resolucion", valor == 720 || valor == 1080 || valor == 1440 ? valor : 0));
+    }
+
+    int pantalla() {
+        int valor = p.getInt("pantalla", 0);
+        return valor == 1 ? 1 : 0;
+    }
+    void pantalla(int valor) throws IOException { guardar(p.edit().putInt("pantalla", valor == 1 ? 1 : 0)); }
+
+    static String pantallaReal(Context ctx) {
+        int[] t = tamanoReal(ctx);
+        return t[0] + "x" + t[1];
+    }
+
+    static int anchoGuest(Context ctx, int pantalla) {
+        if (pantalla == 1) return 0;
+        int[] t = tamanoReal(ctx);
+        int ancho = t[0], alto = t[1];
+        if (alto <= 0) return 0;
+        int g = Math.round(720f * ancho / alto / 8f) * 8;
+        if (g <= 1280) return 0;
+        if (g > 2048) return 2048;
+        return g;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static int[] tamanoReal(Context ctx) {
+        int w, h;
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowMetrics m = ctx.getSystemService(android.view.WindowManager.class).getMaximumWindowMetrics();
+            android.graphics.Rect b = m.getBounds();
+            w = b.width();
+            h = b.height();
+        } else {
+            android.view.WindowManager wm = (android.view.WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
+            android.view.Display d = wm.getDefaultDisplay();
+            android.graphics.Point pt = new android.graphics.Point();
+            d.getRealSize(pt);
+            w = pt.x;
+            h = pt.y;
+        }
+        int mayor = Math.max(w, h);
+        int menor = Math.min(w, h);
+        return new int[] { mayor, menor };
+    }
     private static void guardar(SharedPreferences.Editor editor) throws IOException {
         // GameActivity vive en otro proceso: al arrancar ya tiene que estar en disco.
         if (!editor.commit()) throw new IOException("No se pudieron guardar los ajustes.");
@@ -68,7 +116,9 @@ final class Ajustes {
         a.add("--execute_unclipped_draw_vs_on_cpu=true");
         // Como en el original: apagado deja el cvar vacio, sin fijar hilos.
         if (fijarHilos()) a.add("--thread_affinity=auto");
-        a.add("--resolution_scale=" + escala());
+        a.add("--resolution_scale=" + (resolucion() == 1440 ? 2 : 1));
+        a.add("--ts4_resolution_scale=" + (resolucion() == 0 ? "auto" : resolucion() == 720 ? "1" : resolucion() == 1080 ? "1.5" : "2"));
+        a.add("--ts4_ancho_guest=" + anchoGuest(ctx, pantalla()));
         String[] efectos = {"fsr", "cas", "bilinear"};
         a.add("--present_effect=" + efectos[escalado()]);
         // MSAA 4x fijo, como lo pide el juego: Top Spin 4 reparte la EDRAM pensando en 4x y
