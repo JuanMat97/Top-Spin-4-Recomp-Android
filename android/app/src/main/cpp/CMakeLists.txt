@@ -121,7 +121,7 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/d3d_hooks.cmake")
 # Todo el host portable; los hooks se compilan en su propio módulo y el sink una sola vez.
 file(GLOB_RECURSE TOPSPIN4_HOST_SOURCES CONFIGURE_DEPENDS "${TOPSPIN4_REPO}/src/*.cpp")
 list(FILTER TOPSPIN4_HOST_SOURCES EXCLUDE REGEX
-    "/(d3d/sink|settings/main_menu_sink|load_flash_sink|cutaway_rate_sink|movie_clock_hook|persist_display_hook|settings/main_menu_rows_hooks|load_flash_hooks|cutaway_rate_hooks)\\.cpp$")
+    "/(d3d/sink|settings/main_menu_sink|load_flash_sink|cutaway_rate_sink|movie_clock_hook|persist_display_hook|settings/main_menu_rows_hooks|settings/wide_aspect_hooks|load_flash_hooks|cutaway_rate_hooks)\\.cpp$")
 
 add_library(main SHARED android_main.cpp afinidad.cpp ${TOPSPIN4_HOST_SOURCES})
 target_sources(main PRIVATE "${TOPSPIN4_SDK_DIR}/src/ui/rex_app.cpp"

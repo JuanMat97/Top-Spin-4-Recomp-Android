@@ -145,6 +145,7 @@ REXCVAR_DECLARE(std::string, ts4_resolution_scale);
 REXCVAR_DECLARE(std::string, ts4_msaa);
 REXCVAR_DECLARE(std::string, ts4_anisotropic_filtering);
 REXCVAR_DECLARE(std::string, ts4_sharpening);
+REXCVAR_DECLARE(uint32_t, ts4_ancho_guest);
 REXCVAR_DEFINE_INT32(ts4_native_color_mode, 0, "TopSpin4",
                      "Native's colour curve for Xenos gamma: 0 = Original (the Xbox 360's "
                      "piecewise-linear curve, as Xenia), 1 = Natural (sRGB; an Enhancement)")
@@ -173,6 +174,11 @@ namespace {
 using namespace guest;
 using rex::ui::vulkan::VulkanDevice;
 namespace vk_util = rex::ui::vulkan::util;
+
+inline uint32_t BaseWidth() {
+  const uint32_t w = REXCVAR_GET(ts4_ancho_guest);
+  return w ? w : 1280u;
+}
 
 // The plugin samples a published frame after our submission, so three slots
 // keep a frame we are writing apart from the one being presented.
@@ -414,7 +420,7 @@ struct State {
   image_quality::Plan plan;
   image_quality::DeviceLimits limits;
   ColourMode colour = ColourMode::kNatural;  // --ts4_native_color_mode, an Enhancement
-  uint32_t width = 1280;
+  uint32_t width = BaseWidth();
   uint32_t height = 720;
   // 2:1 steps of the downsample, largest first; kept while the sizes match.
   struct HalfImage {
@@ -456,7 +462,7 @@ struct State {
   // Viewport, scissor, blend constants and stencil values set on the main command buffer.
   CoreDynamicStateCache core_dynamic;
   // Size of the surfaces set with SetRenderTarget, per index.
-  uint32_t surface_width[4] = {1280, 1280, 1280, 1280};
+  uint32_t surface_width[4] = {BaseWidth(), BaseWidth(), BaseWidth(), BaseWidth()};
   uint32_t surface_height[4] = {720, 720, 720, 720};
 
   uint32_t stream_strides[kMaxStreams] = {};
@@ -627,7 +633,7 @@ std::optional<int32_t> FilteringOverride() {
 // The plan with the window and device unknown: what the image settings alone decide (CAS,
 // texture filtering).
 image_quality::Plan SettingsOnlyPlan() {
-  return image_quality::MakePlan(ImageSettings(), 0, 0, {});
+  return image_quality::MakePlan(ImageSettings(), 0, 0, {}, BaseWidth(), 720);
 }
 
 // The CAS the sharpening setting asks for.
@@ -640,7 +646,7 @@ int32_t SettingFiltering() { return SettingsOnlyPlan().texture_filtering; }
 image_quality::Plan MakeImagePlan() {
   const uint64_t size = g_window_size.load(std::memory_order_relaxed);
   image_quality::Plan plan = image_quality::MakePlan(ImageSettings(), uint32_t(size >> 32),
-                                                      uint32_t(size), g.limits);
+                                                      uint32_t(size), g.limits, BaseWidth(), 720);
   plan.texture_filtering = image_quality::EffectiveFiltering(plan.texture_filtering,
                                                              FilteringOverride());
   return plan;
@@ -1173,13 +1179,13 @@ void ApplyResolutionScale() {
   }
   if (g.plan.scale != g.scale) {
     REXLOG_INFO("image quality: Resolution scale {}x -> {}x at frame {}, render size {}x{}",
-                g.scale, g.plan.scale, g.frame, 1280 * g.plan.scale, 720 * g.plan.scale);
+                g.scale, g.plan.scale, g.frame, BaseWidth() * g.plan.scale, 720 * g.plan.scale);
   }
   g.scale = g.plan.scale;
   g.scale_clamped = g.plan.clamped;
   g.clamped_once = g.clamped_once || g.scale_clamped;
   g.scaled = g.scaled || g.scale != 1;
-  g.width = 1280 * g.scale;
+  g.width = BaseWidth() * g.scale;
   g.height = 720 * g.scale;
 }
 

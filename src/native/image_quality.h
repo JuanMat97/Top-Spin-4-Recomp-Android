@@ -267,26 +267,27 @@ constexpr uint32_t TargetScale(uint32_t plan_scale, const TargetShape& target,
 
 // window_width x window_height: the window's pixel size, 0 before the window has one.
 inline Plan MakePlan(const Settings& settings, uint32_t window_width, uint32_t window_height,
-                        const DeviceLimits& device) {
+                        const DeviceLimits& device,
+                     uint32_t base_width = 1280, uint32_t base_height = 720) {
   Plan plan;
   uint32_t requested = settings.resolution_scale;
-  const uint32_t shown_height = guest::FitWindow(window_width, window_height).height;
+  const uint32_t shown_height = guest::FitWindow(window_width, window_height, base_width, base_height).height;
   if (requested == kAutoScale) {
     // The 16:9 area is shown_height tall and at most 16/9 of it wide, so covering its height
     // covers its width; bars beside or above it don't count.
     requested = 1;
-    while (requested < kMaxResolutionScale && 720 * requested < shown_height) ++requested;
+    while (requested < kMaxResolutionScale && base_height * requested < shown_height) ++requested;
   }
   requested = std::clamp(requested, 1u, kMaxResolutionScale);
-  const uint32_t fits = std::max(device.max_image_size / kLargestTargetSide, 1u);
+  const uint32_t fits = std::max(device.max_image_size / base_width, 1u);
   plan.scale = std::min(requested, fits);
   plan.clamped = plan.scale < requested;
-  plan.output = guest::PlanOutput(plan.scale, window_width, window_height);
+  plan.output = guest::PlanOutput(plan.scale, window_width, window_height, base_width, base_height);
   // Above 1x, when the presenter still scales the frame up, textures are sharpened by as much
   // (the vendors' upscaler rule without its temporal term); a frame drawn at or above the window
   // is supersampled, which sharpens them already. At 1x the bias is 0 whatever the window, so the
   // Original Preset's look stays the original's (ADR-0011; owner decision 2026-10-28).
-  const uint32_t render_height = 720 * plan.scale;
+  const uint32_t render_height = base_height * plan.scale;
   plan.max_lod_bias = device.max_lod_bias;
   if (plan.scale > 1 && shown_height > render_height) {
     plan.lod_bias = std::max(std::log2(float(render_height) / float(shown_height)),
