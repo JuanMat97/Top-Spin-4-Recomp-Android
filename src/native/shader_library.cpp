@@ -20,6 +20,10 @@
 #include "native/module_table.h"
 #include "native/pipeline_parts.h"
 #include "native/shader_pack.h"
+#include "native/spirv_sin_mascara.h"
+
+#include <rex/cvar.h>
+REXCVAR_DECLARE(bool, ts4_native_sin_sample_mask);
 
 namespace topspin4::native::shader_library {
 
@@ -90,8 +94,29 @@ VkShaderModule CreateModule(const ShaderPackEntry& entry, const std::vector<uint
   std::vector<uint32_t> spirv((decoded_size + 3) / 4);
   VkShaderModule module = VK_NULL_HANDLE;
   if (decoded_size && smolv::Decode(encoded, entry.spirv_size, spirv.data(), decoded_size)) {
-    module = rex::ui::vulkan::util::CreateShaderModule(g.device, spirv.data(), decoded_size);
     stage = parts::ShaderStageOf(std::span<const uint32_t>(spirv.data(), decoded_size / 4));
+#if defined(__ANDROID__)
+    if (stage == VK_SHADER_STAGE_FRAGMENT_BIT && REXCVAR_GET(ts4_native_sin_sample_mask)) {
+      std::vector<uint32_t> words(spirv.data(), spirv.data() + decoded_size / 4);
+      uint32_t replaced = 0;
+      if (topspin4::native::sin_mascara::QuitarSampleMask(words, &replaced)) {
+        static std::atomic<uint32_t> rewritten{0};
+        const uint32_t n = rewritten.fetch_add(1) + 1;
+        if (n == 1 || n % 100 == 0) {
+          REXLOG_INFO("native renderer: {} pixel shaders sin SampleMask (1 muestra en Android)",
+                      n);
+        }
+        module = rex::ui::vulkan::util::CreateShaderModule(g.device, words.data(),
+                                                           words.size() * 4);
+      } else {
+        module = rex::ui::vulkan::util::CreateShaderModule(g.device, spirv.data(), decoded_size);
+      }
+    } else {
+      module = rex::ui::vulkan::util::CreateShaderModule(g.device, spirv.data(), decoded_size);
+    }
+#else
+    module = rex::ui::vulkan::util::CreateShaderModule(g.device, spirv.data(), decoded_size);
+#endif
   }
   if (!module) {
     REXLOG_ERROR("native renderer: could not build shader {:016X}", entry.hash);

@@ -159,6 +159,9 @@ REXCVAR_DEFINE_BOOL(ts4_native_resolve_readback, false, "TopSpin4",
 REXCVAR_DEFINE_BOOL(ts4_native_swap_half2, true, "TopSpin4",
                     "Native renderer: 16-bit texcoords have their halves swapped after the "
                     "32-bit vertex byte swap");
+REXCVAR_DEFINE_BOOL(ts4_native_sin_sample_mask, true, "TopSpin4/Native",
+                    "Android: pixel shaders sin SampleMask (Z temprano en Adreno; misma imagen "
+                    "con 1 muestra)");
 
 namespace topspin4::native {
 

@@ -215,6 +215,7 @@ if(TOPSPIN4_BUILD_TESTS AND REXSDK_DIR)
         tests/native/test_sampler_choice.cpp
         tests/native/test_shader_pack.cpp
         tests/native/test_shader_topup.cpp
+        tests/native/test_spirv_sin_mascara.cpp
         tests/native/test_texture_decode.cpp
         tests/native/test_texture_formats.cpp
         tests/native/test_texture_layout.cpp
