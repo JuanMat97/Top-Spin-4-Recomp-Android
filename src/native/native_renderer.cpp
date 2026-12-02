@@ -353,7 +353,7 @@ struct RenderTarget {
   uint32_t height = 0;
   uint32_t guest_width = 0;
   uint32_t guest_height = 0;
-  uint32_t scale = 1;  // host size / guest size (guest::TargetScale)
+  uint32_t scale = 2;  // host size / guest size, in half-units (guest::TargetScale)
   VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
   bool is_depth = false;
   // The guest's multisampling (RB_SURFACE_INFO msaa_samples): Swing draws its match at 2x.
@@ -406,7 +406,7 @@ struct State {
   // Render size: the guest front buffer times the render resolution scale.
   // The output (each slot's image) is that, or the window's 16:9 area when
   // the window is smaller (guest::PlanOutput).
-  uint32_t scale = 1;
+  uint32_t scale = 2;  // half-units (2 = 1x)
   bool scale_clamped = false;
   bool clamped_once = false;  // clamped at some point this session (session report)
   bool scaled = false;  // drawn above 1x at some point this session (Enhancement report)
@@ -870,14 +870,28 @@ void DeliverReadbacks() {
           std::swap(pixels[i], pixels[i + 2]);
         }
       }
-      if (p.scale > 1) {
+      if (p.scale > 2) {
         // Scaled resolve targets go back to guest memory at guest size.
+        const uint32_t guest_width = p.width * 2 / p.scale;
+        const uint32_t guest_height = p.height * 2 / p.scale;
         std::vector<uint8_t>& guest_pixels = g.readback_scratch;
-        guest_pixels.resize(size_t(p.width / p.scale) * (p.height / p.scale) * p.bytes_per_pixel);
-        texture_layout::Downsample(pixels, p.width, p.height, p.scale, p.bytes_per_pixel,
-                                   p.average_bytes, guest_pixels.data());
-        textures::WriteToGuest(p.fetch, guest_pixels.data(), p.width / p.scale,
-                               p.height / p.scale);
+        guest_pixels.resize(size_t(guest_width) * guest_height * p.bytes_per_pixel);
+        if (p.scale % 2 == 0) {
+          texture_layout::Downsample(pixels, p.width, p.height, p.scale / 2, p.bytes_per_pixel,
+                                     p.average_bytes, guest_pixels.data());
+        } else {
+          const size_t source_row = size_t(p.width) * p.bytes_per_pixel;
+          for (uint32_t y = 0; y < guest_height; ++y) {
+            for (uint32_t x = 0; x < guest_width; ++x) {
+              const uint32_t sx = x * p.width / guest_width;
+              const uint32_t sy = y * p.height / guest_height;
+              std::memcpy(guest_pixels.data() + (size_t(y) * guest_width + x) * p.bytes_per_pixel,
+                          pixels + size_t(sy) * source_row + size_t(sx) * p.bytes_per_pixel,
+                          p.bytes_per_pixel);
+            }
+          }
+        }
+        textures::WriteToGuest(p.fetch, guest_pixels.data(), guest_width, guest_height);
       } else {
         textures::WriteToGuest(p.fetch, pixels, p.width, p.height);
       }
@@ -1166,24 +1180,25 @@ void SubmitCommandBuffers(FrameSlot& slot) {
 // at the new size as draws use them (GetRenderTarget), resolve targets as they are resolved
 // into, and the output image as the frame is published.
 void ApplyResolutionScale() {
-  if (g.plan.scale == g.scale && g.plan.clamped == g.scale_clamped) {
+  if (g.plan.scale2 == g.scale && g.plan.clamped == g.scale_clamped) {
     return;
   }
   if (g.plan.clamped) {
     REXLOG_WARN("image quality: Resolution scale clamped to {}x: larger targets do not fit "
                 "the GPU's {}-pixel image limit",
-                g.plan.scale, g.limits.max_image_size);
+                g.plan.scale2 / 2.0, g.limits.max_image_size);
   }
-  if (g.plan.scale != g.scale) {
+  if (g.plan.scale2 != g.scale) {
     REXLOG_INFO("image quality: Resolution scale {}x -> {}x at frame {}, render size {}x{}",
-                g.scale, g.plan.scale, g.frame, 1280 * g.plan.scale, 720 * g.plan.scale);
+                g.scale / 2.0, g.plan.scale2 / 2.0, g.frame, 1280 * g.plan.scale2 / 2,
+                720 * g.plan.scale2 / 2);
   }
-  g.scale = g.plan.scale;
+  g.scale = g.plan.scale2;
   g.scale_clamped = g.plan.clamped;
   g.clamped_once = g.clamped_once || g.scale_clamped;
-  g.scaled = g.scaled || g.scale != 1;
-  g.width = 1280 * g.scale;
-  g.height = 720 * g.scale;
+  g.scaled = g.scaled || g.scale != 2;
+  g.width = 1280 * g.scale / 2;
+  g.height = 720 * g.scale / 2;
 }
 
 // This frame's image-quality plan, taken between frames (and once at startup). An MSAA change is
@@ -1313,8 +1328,8 @@ RenderTarget* GetRenderTarget(uint64_t key, VkFormat format, uint32_t guest_widt
   // A target pinned to 1x (image_quality::kPinnedTargets) is not scaled.
   const uint32_t scale =
       image_quality::TargetScale(g.scale, {guest_width, guest_height, is_depth});
-  const uint32_t width = guest_width * scale;
-  const uint32_t height = guest_height * scale;
+  const uint32_t width = guest_width * scale / 2;
+  const uint32_t height = guest_height * scale / 2;
   std::unique_ptr<RenderTarget>& slot = g.render_targets[key];
   // A surface reused at another scale or sample count (the image settings changed) is a new
   // image.
@@ -1669,7 +1684,7 @@ void SetDynamicState(const uint8_t* d3d, VkCommandBuffer cb) {
   const uint32_t vte = ReadReg(d3d, PA_CL_VTE_CNTL);
   const float z_scale = (vte & 16) ? ReadRegFloat(d3d, PA_CL_VPORT_ZSCALE) : 1.0f;
   const float z_offset = (vte & 32) ? ReadRegFloat(d3d, PA_CL_VPORT_ZOFFSET) : 0.0f;
-  const float scale = float(g.active_color->scale);
+  const float scale = float(g.active_color->scale) / 2.0f;
   // The converted vertex shaders negate y (-fvk-invert-y); this viewport undoes
   // it, reproducing D3D's transform for either sign of the y scale.
   VkViewport viewport;
@@ -1713,10 +1728,10 @@ void SetDynamicState(const uint8_t* d3d, VkCommandBuffer cb) {
     bottom = std::min(bottom, int32_t((window_br >> 16) & 0x7FFF));
   }
   const int32_t s = int32_t(g.active_color->scale);
-  left = std::min<int32_t>(left * s, int32_t(g.active_color->width));
-  top = std::min<int32_t>(top * s, int32_t(g.active_color->height));
-  right = std::min<int64_t>(int64_t(right) * s, int32_t(g.active_color->width));
-  bottom = std::min<int64_t>(int64_t(bottom) * s, int32_t(g.active_color->height));
+  left = std::min<int32_t>(int32_t((int64_t)left * s / 2), int32_t(g.active_color->width));
+  top = std::min<int32_t>(int32_t((int64_t)top * s / 2), int32_t(g.active_color->height));
+  right = std::min<int32_t>(int32_t(((int64_t)right * s + 1) / 2), int32_t(g.active_color->width));
+  bottom = std::min<int32_t>(int32_t(((int64_t)bottom * s + 1) / 2), int32_t(g.active_color->height));
   // An empty rectangle draws nothing, as on the console.
   const VkRect2D scissor = {{left, top},
                             {uint32_t(std::max(right - left, 0)),
@@ -2016,7 +2031,10 @@ void WarnNativeOnly(bool live) {
   if (settings.resolution_scale != 1) {
     REXLOG_WARN("image quality: Resolution scale {} is unavailable on the Classic renderer "
                 "(Native only); drawing at 1x{}",
-                image_quality::LevelText(settings.resolution_scale, "auto"), when);
+                settings.resolution_scale == 1.5f
+                    ? std::string("1.5x")
+                    : image_quality::LevelText(uint32_t(settings.resolution_scale), "auto"),
+                when);
   }
   if (settings.msaa != 0) {
     REXLOG_WARN("image quality: MSAA {} is unavailable on the Classic renderer (Native only); "
@@ -2287,7 +2305,7 @@ std::string ReportJson() {
                      R"("debug_cvars": [{}], "enhancements": [{}], )"
                      R"("draw_skips": {}, "xps_window_draws": {}, "gpu_failure": "{}"}})",
                      g_requested ? "true" : "false", g.device ? "true" : "false",
-                     FallbackName(g.fallback), g.frame, g.scale,
+                     FallbackName(g.fallback), g.frame, g.scale / 2.0,
                      g.clamped_once ? "true" : "false", debug_cvars, enhancements,
                      g.skips.Json(), g.xps_window_draws,
                      g.gpu_failure ? VkResultName(g.gpu_failure) : std::string());
@@ -2916,8 +2934,8 @@ const VertexLayout* PrepareDraw(const uint8_t* base, const uint8_t* d3d,
   // Draws into the main scene skip a frame or two while a new pipeline
   // compiles on the workers; off-screen targets (shadow maps, attire bakes)
   // may be drawn only once, so they wait for a worker to build it first.
-  const bool main_scene = g.active_color->guest_width * g.scale == g.width &&
-                          g.active_color->guest_height * g.scale == g.height;
+  const bool main_scene = g.active_color->guest_width * g.scale / 2 == g.width &&
+                          g.active_color->guest_height * g.scale / 2 == g.height;
   bool pending, dynamic;
   const VkPipeline pipeline = pipelines::Get(key, !main_scene, pending, dynamic);
   if (!pipeline) {

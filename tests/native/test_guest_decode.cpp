@@ -277,24 +277,24 @@ TEST_CASE("the bloom pass's 640x360 depth lies inside the scene's depth tiles") 
 }
 
 TEST_CASE("720p into a 1440p window goes to the presenter to be scaled up") {
-  const OutputPlan plan = PlanOutput(1, 2560, 1440);
-  CHECK(plan.target_scale == 1);
+  const OutputPlan plan = PlanOutput(2, 2560, 1440);
+  CHECK(plan.target_scale == 2);
   CHECK_FALSE(plan.downsample);
   CHECK(plan.output_width == 1280);
   CHECK(plan.output_height == 720);
 }
 
 TEST_CASE("1440p into a 1440p window is drawn at the window's size, nothing filtered") {
-  const OutputPlan plan = PlanOutput(2, 2560, 1440);
-  CHECK(plan.target_scale == 2);
+  const OutputPlan plan = PlanOutput(4, 2560, 1440);
+  CHECK(plan.target_scale == 4);
   CHECK_FALSE(plan.downsample);
   CHECK(plan.output_width == 2560);
   CHECK(plan.output_height == 1440);
 }
 
 TEST_CASE("2160p into a 1080p window is a box downsample") {
-  const OutputPlan plan = PlanOutput(3, 1920, 1080);
-  CHECK(plan.target_scale == 3);
+  const OutputPlan plan = PlanOutput(6, 1920, 1080);
+  CHECK(plan.target_scale == 6);
   CHECK(plan.downsample);
   CHECK(plan.filter == DownsampleFilter::kBox);
   CHECK(plan.halvings == 1);
@@ -303,7 +303,7 @@ TEST_CASE("2160p into a 1080p window is a box downsample") {
 }
 
 TEST_CASE("2160p into a 1440p window uses the non-integer filter") {
-  const OutputPlan plan = PlanOutput(3, 2560, 1440);
+  const OutputPlan plan = PlanOutput(6, 2560, 1440);
   CHECK(plan.downsample);
   CHECK(plan.filter == DownsampleFilter::kBilinear);
   CHECK(plan.halvings == 0);
@@ -311,7 +311,7 @@ TEST_CASE("2160p into a 1440p window uses the non-integer filter") {
 }
 
 TEST_CASE("1440p into a 1080p window downsamples") {
-  const OutputPlan plan = PlanOutput(2, 1920, 1080);
+  const OutputPlan plan = PlanOutput(4, 1920, 1080);
   CHECK(plan.downsample);
   CHECK(plan.filter == DownsampleFilter::kBilinear);
   CHECK(plan.output_width == 1920);
@@ -319,26 +319,39 @@ TEST_CASE("1440p into a 1080p window downsamples") {
 }
 
 TEST_CASE("2160p into a 720p window halves once, then filters the rest") {
-  const OutputPlan plan = PlanOutput(3, 1280, 720);
+  const OutputPlan plan = PlanOutput(6, 1280, 720);
   CHECK(plan.filter == DownsampleFilter::kBilinear);
   CHECK(plan.halvings == 1);
 }
 
 TEST_CASE("a window wider than 16:9 is filtered to its 16:9 area") {
-  const OutputPlan plan = PlanOutput(3, 3440, 1440);
+  const OutputPlan plan = PlanOutput(6, 3440, 1440);
   CHECK(plan.downsample);
   CHECK(plan.output_width == 2560);
   CHECK(plan.output_height == 1440);
-  const OutputPlan tall = PlanOutput(3, 1920, 1200);
+  const OutputPlan tall = PlanOutput(6, 1920, 1200);
   CHECK(tall.output_width == 1920);
   CHECK(tall.output_height == 1080);
 }
 
 TEST_CASE("720p is never filtered, even into a smaller window: the presenter fits it as before") {
-  const OutputPlan plan = PlanOutput(1, 960, 540);
+  const OutputPlan plan = PlanOutput(2, 960, 540);
   CHECK_FALSE(plan.downsample);
   CHECK(plan.output_width == 1280);
   CHECK(plan.output_height == 720);
+}
+
+TEST_CASE("1.5x (render_scale 3 in half-units) is 1920x1080: whole on a 1080-line screen") {
+  const OutputPlan plan = PlanOutput(3, 2316, 1080);
+  CHECK(plan.target_scale == 3);
+  CHECK_FALSE(plan.downsample);
+  CHECK(plan.output_width == 1920);
+  CHECK(plan.output_height == 1080);
+  const OutputPlan small = PlanOutput(3, 1280, 720);
+  CHECK(small.downsample);
+  CHECK(small.filter == DownsampleFilter::kBilinear);
+  CHECK(small.halvings == 0);
+  CHECK(small.output_height == 720);
 }
 
 TEST_CASE("CAS strength 0 leaves the presenter as it is; others sharpen, clamped to 1") {

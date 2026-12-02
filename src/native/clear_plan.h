@@ -15,14 +15,17 @@ struct ClearRect {
   uint32_t width = 0, height = 0;
   bool covers_target = false;
 
-  // rect: the guest's left, top, right, bottom; scale: the target's Resolution scale. An empty
-  // or negative rectangle clears the whole target.
-  static ClearRect Of(const int32_t rect[4], uint32_t scale, uint32_t target_width,
+  // rect: the guest's left, top, right, bottom; scale2: the target's Resolution scale in
+  // half-units (2 = 1x, 3 = 1.5x). Starts round down and ends up, so a scaled rectangle covers
+  // every host pixel the guest one does. An empty or negative rectangle clears the whole target.
+  static ClearRect Of(const int32_t rect[4], uint32_t scale2, uint32_t target_width,
                       uint32_t target_height) {
-    const int32_t s = int32_t(scale);
-    const int32_t left = rect[0] * s, top = rect[1] * s;
-    const int32_t right = std::min<int32_t>(rect[2] * s, int32_t(target_width));
-    const int32_t bottom = std::min<int32_t>(rect[3] * s, int32_t(target_height));
+    const int64_t s = int64_t(scale2);
+    const int32_t left = int32_t(int64_t(rect[0]) * s / 2), top = int32_t(int64_t(rect[1]) * s / 2);
+    const int32_t right =
+        int32_t(std::min<int64_t>((int64_t(rect[2]) * s + 1) / 2, int64_t(target_width)));
+    const int32_t bottom =
+        int32_t(std::min<int64_t>((int64_t(rect[3]) * s + 1) / 2, int64_t(target_height)));
     ClearRect r;
     if (right > left && bottom > top && left >= 0 && top >= 0) {
       r = {left, top, uint32_t(right - left), uint32_t(bottom - top)};

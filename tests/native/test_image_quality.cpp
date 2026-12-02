@@ -19,7 +19,7 @@ constexpr DeviceLimits kDesktop = {};
 
 TEST_CASE("the default settings give the original plan") {
   const Plan plan = MakePlan({}, 1280, 720, kDesktop);
-  CHECK(plan.scale == 1);
+  CHECK(plan.scale2 == 2);
   CHECK_FALSE(plan.clamped);
   CHECK(plan.output.output_width == 1280);
   CHECK(plan.output.output_height == 720);
@@ -35,7 +35,7 @@ TEST_CASE("a Resolution scale draws every target at that multiple and fits the w
   Settings settings;
   settings.resolution_scale = 2;
   const Plan plan = MakePlan(settings, 1920, 1080, kDesktop);
-  CHECK(plan.scale == 2);
+  CHECK(plan.scale2 == 4);
   CHECK(plan.output.downsample);
   CHECK(plan.output.output_width == 1920);
   CHECK(plan.output.output_height == 1080);
@@ -48,13 +48,13 @@ TEST_CASE("a scale whose targets do not fit the device is clamped, and says so")
   DeviceLimits small = kDesktop;
   small.max_image_size = 2560;
   const Plan clamped = MakePlan(settings, 3840, 2160, small);
-  CHECK(clamped.scale == 2);
+  CHECK(clamped.scale2 == 4);
   CHECK(clamped.clamped);
   // Vulkan guarantees 4096, so the largest scale always fits a conforming device.
   DeviceLimits guaranteed = kDesktop;
   guaranteed.max_image_size = 4096;
   const Plan fits = MakePlan(settings, 3840, 2160, guaranteed);
-  CHECK(fits.scale == 3);
+  CHECK(fits.scale2 == 6);
   CHECK_FALSE(fits.clamped);
   settings.resolution_scale = 2;
   CHECK_FALSE(MakePlan(settings, 3840, 2160, small).clamped);
@@ -65,9 +65,9 @@ TEST_CASE("the Resolution scale stops at 3x, whatever the settings value or the 
   Settings settings;
   // A value above the maximum (only a caller that skipped the parse can give one) is clamped.
   settings.resolution_scale = 4;
-  CHECK(MakePlan(settings, 7680, 4320, kDesktop).scale == kMaxResolutionScale);
+  CHECK(MakePlan(settings, 7680, 4320, kDesktop).scale2 == 2 * kMaxResolutionScale);
   settings.resolution_scale = kAutoScale;
-  CHECK(MakePlan(settings, 7680, 4320, kDesktop).scale == kMaxResolutionScale);
+  CHECK(MakePlan(settings, 7680, 4320, kDesktop).scale2 == 2 * kMaxResolutionScale);
 }
 
 // ADR-0001: the default look is the original's, in any window (owner decision 2026-10-28).
@@ -77,7 +77,7 @@ TEST_CASE("the default plan in a window larger than 720p is still the original")
   for (const auto& [width, height] : windows) {
     CAPTURE(width, height);
     const Plan plan = MakePlan({}, width, height, kDesktop);
-    CHECK(plan.scale == 1);
+    CHECK(plan.scale2 == 2);
     CHECK_FALSE(plan.clamped);
     CHECK_FALSE(plan.output.downsample);
     CHECK(plan.output.output_width == 1280);
@@ -112,7 +112,7 @@ TEST_CASE("the texture sharpness bias is 0 at 1x, however much the presenter ups
   settings.resolution_scale = 3;
   DeviceLimits tiny = kDesktop;
   tiny.max_image_size = 1280;
-  CHECK(MakePlan(settings, 3840, 2160, tiny).scale == 1);
+  CHECK(MakePlan(settings, 3840, 2160, tiny).scale2 == 2);
   CHECK(MakePlan(settings, 3840, 2160, tiny).lod_bias == 0.0f);
 }
 
@@ -227,18 +227,23 @@ TEST_CASE("a level reads as Nx, and none as its word") {
 }
 
 TEST_CASE("a render target is scaled unless it is pinned to 1x") {
+  // Scales in half-units: 2 = 1x, 3 = 1.5x, 6 = 3x.
   const TargetShape main_scene = {1280, 720, false};
   const TargetShape shadow_map = {1040, 1024, true};
-  // No target is pinned today.
+  const TargetShape bloom = {640, 360, false};
   CHECK(kPinnedTargets.empty());
+  CHECK(TargetScale(6, main_scene) == 6);
   CHECK(TargetScale(3, main_scene) == 3);
-  CHECK(TargetScale(2, shadow_map) == 2);
+  // Post-processing targets of 640x360 or less and the 1040x1024 shadow map draw at 1x at any
+  // scale: they look as in the original and cost a fraction.
+  CHECK(TargetScale(6, shadow_map) == 2);
+  CHECK(TargetScale(3, bloom) == 2);
+  CHECK(TargetScale(4, {320, 180, false}) == 2);
+  CHECK(TargetScale(6, {1040, 1024, false}) == 6);
   // A pinned one stays at 1x whatever the scale, and the others still scale.
-  const TargetShape pinned[] = {shadow_map};
-  CHECK(TargetScale(3, shadow_map, pinned) == 1);
-  CHECK(TargetScale(3, main_scene, pinned) == 3);
-  // The pin names the kind too: a colour target of that size is not the depth one.
-  CHECK(TargetScale(3, {1040, 1024, false}, pinned) == 3);
+  const TargetShape pinned[] = {{1280, 720, true}};
+  CHECK(TargetScale(6, {1280, 720, true}, pinned) == 2);
+  CHECK(TargetScale(6, main_scene, pinned) == 6);
 }
 
 TEST_CASE("the settings' values parse, and a value they do not allow is the default") {
@@ -269,23 +274,27 @@ TEST_CASE("the settings whose value is not allowed are named, so the log can say
 TEST_CASE("the Resolution scale parses, and an invalid one is 1x") {
   CHECK(ParseSettings({.resolution_scale = "3"}).resolution_scale == 3);
   CHECK(ParseSettings({.resolution_scale = "1"}).resolution_scale == 1);
+  CHECK(ParseSettings({.resolution_scale = "1.5"}).resolution_scale == 1.5f);
+  CHECK(ParseSettings({.resolution_scale = "1,5"}).resolution_scale == 1);
   CHECK(ParseSettings({.resolution_scale = "4"}).resolution_scale == 1);
   CHECK(ParseSettings({.resolution_scale = "5"}).resolution_scale == 1);
   CHECK(ParseSettings({.resolution_scale = "22"}).resolution_scale == 1);
 }
 
 TEST_CASE("texel offsets into a resolved texture are measured in guest texels") {
-  // A resolve target drawn at 2x is 2x the guest size: a one-texel offset spans two.
-  CHECK(TextureOffsetScale(2, true) == 2);
+  // Scales in half-units. A resolve target drawn at 2x is 2x the guest size: a one-texel offset
+  // spans two.
+  CHECK(TextureOffsetScale(4, true) == 2);
   // A texture the game loaded from memory is its guest size at any scale.
-  CHECK(TextureOffsetScale(1, false) == 1);
-  CHECK(TextureOffsetScale(3, false) == 1);
+  CHECK(TextureOffsetScale(2, false) == 1);
+  CHECK(TextureOffsetScale(6, false) == 1);
   // 4x, the most the descriptor index's two bits carry (XR_OFFSET_SCALE).
-  CHECK(TextureOffsetScale(4, true) == 4);
-  // A resolve target made before a scale change keeps its own scale.
-  CHECK(TextureOffsetScale(3, true) == 3);
+  CHECK(TextureOffsetScale(8, true) == 4);
+  CHECK(TextureOffsetScale(6, true) == 3);
+  // 1.5x has no whole multiple: offsets stay at 1x (a third of a texel short).
+  CHECK(TextureOffsetScale(3, true) == 1);
   // At 1x, offsets are as before.
-  CHECK(TextureOffsetScale(1, true) == 1);
+  CHECK(TextureOffsetScale(2, true) == 1);
 }
 
 TEST_CASE("MSAA raises only the targets the game multisamples") {
@@ -378,39 +387,39 @@ TEST_CASE("the MSAA setting parses, and an invalid one is Original") {
 TEST_CASE("Auto picks the smallest multiple of 1280x720 that covers the window's 16:9 area") {
   Settings settings;
   settings.resolution_scale = kAutoScale;
-  CHECK(MakePlan(settings, 1280, 720, kDesktop).scale == 1);
-  CHECK(MakePlan(settings, 1920, 1080, kDesktop).scale == 2);
-  CHECK(MakePlan(settings, 2560, 1440, kDesktop).scale == 2);
-  CHECK(MakePlan(settings, 3840, 2160, kDesktop).scale == 3);
-  CHECK(MakePlan(settings, 5120, 2880, kDesktop).scale == 3);  // capped at 3x
+  CHECK(MakePlan(settings, 1280, 720, kDesktop).scale2 == 2);
+  CHECK(MakePlan(settings, 1920, 1080, kDesktop).scale2 == 3);
+  CHECK(MakePlan(settings, 2560, 1440, kDesktop).scale2 == 4);
+  CHECK(MakePlan(settings, 3840, 2160, kDesktop).scale2 == 6);
+  CHECK(MakePlan(settings, 5120, 2880, kDesktop).scale2 == 6);  // capped at 3x
   // The frame is shown in the window's 16:9 area, so the bars beside or above it don't count.
-  CHECK(MakePlan(settings, 3440, 1440, kDesktop).scale == 2);  // ultrawide: 2560x1440 shown
-  CHECK(MakePlan(settings, 2560, 1600, kDesktop).scale == 2);  // 16:10: 2560x1440 shown
-  CHECK(MakePlan(settings, 2564, 1421, kDesktop).scale == 2);  // a capped window: ~2526x1421
-  CHECK(MakePlan(settings, 1280, 1024, kDesktop).scale == 1);  // 5:4: 1280x720 shown
+  CHECK(MakePlan(settings, 3440, 1440, kDesktop).scale2 == 4);  // ultrawide: 2560x1440 shown
+  CHECK(MakePlan(settings, 2560, 1600, kDesktop).scale2 == 4);  // 16:10: 2560x1440 shown
+  CHECK(MakePlan(settings, 2564, 1421, kDesktop).scale2 == 4);  // a capped window: ~2526x1421
+  CHECK(MakePlan(settings, 1280, 1024, kDesktop).scale2 == 2);  // 5:4: 1280x720 shown
   // Capped at 3, then clamped to the device.
-  CHECK(MakePlan(settings, 7680, 4320, kDesktop).scale == 3);
+  CHECK(MakePlan(settings, 7680, 4320, kDesktop).scale2 == 6);
   CHECK_FALSE(MakePlan(settings, 7680, 4320, kDesktop).clamped);
   DeviceLimits small = kDesktop;
   small.max_image_size = 2560;
   const Plan clamped = MakePlan(settings, 7680, 4320, small);
-  CHECK(clamped.scale == 2);
+  CHECK(clamped.scale2 == 4);
   CHECK(clamped.clamped);
 }
 
 TEST_CASE("Auto follows the window: a resize gives the new window's scale") {
   Settings settings;
   settings.resolution_scale = kAutoScale;
-  CHECK(MakePlan(settings, 1600, 900, kDesktop).scale == 2);
-  CHECK(MakePlan(settings, 3840, 2160, kDesktop).scale == 3);
-  CHECK(MakePlan(settings, 1280, 720, kDesktop).scale == 1);
+  CHECK(MakePlan(settings, 1600, 900, kDesktop).scale2 == 3);
+  CHECK(MakePlan(settings, 3840, 2160, kDesktop).scale2 == 6);
+  CHECK(MakePlan(settings, 1280, 720, kDesktop).scale2 == 2);
 }
 
 TEST_CASE("Auto on a small window, or before the window has a size, stays at 1x") {
   Settings settings;
   settings.resolution_scale = kAutoScale;
-  CHECK(MakePlan(settings, 960, 540, kDesktop).scale == 1);
-  CHECK(MakePlan(settings, 0, 0, kDesktop).scale == 1);
+  CHECK(MakePlan(settings, 960, 540, kDesktop).scale2 == 2);
+  CHECK(MakePlan(settings, 0, 0, kDesktop).scale2 == 2);
   CHECK_FALSE(MakePlan(settings, 960, 540, kDesktop).clamped);
 }
 
@@ -447,4 +456,16 @@ TEST_CASE("the plan's settings table is the registry's: names, values and render
     CHECK(setting->AvailableOn(kRendererNative));
     CHECK(setting->AvailableOn(kRendererClassic) == !info.native_only);
   }
+}
+
+TEST_CASE("1.5x draws the game at 1920x1080, and Auto picks it on a 1080-line screen") {
+  Settings settings;
+  settings.resolution_scale = 1.5f;
+  const Plan plan = MakePlan(settings, 1920, 1080, kDesktop);
+  CHECK(plan.scale2 == 3);
+  CHECK(plan.output.output_width == 1920);
+  CHECK(plan.output.output_height == 1080);
+  settings.resolution_scale = kAutoScale;
+  CHECK(MakePlan(settings, 2316, 1080, kDesktop).scale2 == 3);
+  CHECK(MakePlan(settings, 3088, 1440, kDesktop).scale2 == 4);
 }

@@ -185,7 +185,7 @@ inline const std::vector<Setting>& PlayerSettings() {
        "emulation, the reference). Takes effect at the next start",
        Section::kGraphics, "Renderer", 10},
       // Image Enhancements. Native only:
-      {"ts4_resolution_scale", Setting::Kind::kChoice, "auto", {"1", "auto", "2", "3"},
+      {"ts4_resolution_scale", Setting::Kind::kChoice, "auto", {"1", "1.5", "auto", "2", "3"},
        "Resolution scale (Native renderer): draw the game at this multiple of its 1280x720, "
        "filtered down to the window when larger; auto picks the smallest that covers the "
        "16:9 area of the window, and follows it. The GPU's limit may clamp it",

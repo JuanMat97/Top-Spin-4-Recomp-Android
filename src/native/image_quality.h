@@ -31,11 +31,11 @@ inline constexpr uint32_t kAutoScale = 0;
 // The largest Resolution scale: Auto stops here and any request is clamped to it. At 4x with 8x
 // MSAA heavy frames cost about 15 ms of GPU time and stutter on a variable-refresh display, while
 // 3x with 8x does not (docs/research/native-draw-cost.md).
-inline constexpr uint32_t kMaxResolutionScale = 3;
+inline constexpr uint32_t kMaxResolutionScale = 3;  // scale factor (1x..3x); scale2 = 2 * scale
 
 // The image settings.
 struct Settings {
-  uint32_t resolution_scale = 1;  // 1..kMaxResolutionScale, or kAutoScale
+  float resolution_scale = 1.0f;  // 1, 1.5, 2, 3 or kAutoScale (0); stored as a scale factor
   uint32_t msaa = 0;  // 0 = Original (the game's own 2x on its match pass); else 4 or 8
   // 0 = Original (the game's own filtering); else the level forced on linear, mipmapped fetches.
   uint32_t anisotropic_filtering = 0;
@@ -51,7 +51,7 @@ struct SettingValues {
 };
 
 // The values each setting allows, as settings/registry.h lists them (a test ties the two).
-inline constexpr std::string_view kResolutionScaleChoices[] = {"1", "auto", "2", "3"};
+inline constexpr std::string_view kResolutionScaleChoices[] = {"1", "1.5", "auto", "2", "3"};
 inline constexpr std::string_view kMsaaChoices[] = {"original", "4", "8"};
 inline constexpr std::string_view kAnisotropicFilteringChoices[] = {"original", "4", "8", "16"};
 inline constexpr std::string_view kSharpeningChoices[] = {"off", "low", "medium", "high"};
@@ -84,12 +84,11 @@ inline constexpr std::string_view kLevelNames[] = {"1", "2", "4", "8", "16"};
 // A value a setting does not allow (a typo on the command line) gives its default.
 constexpr Settings ParseSettings(const SettingValues& values) {
   Settings settings;
-  if (values.resolution_scale == "auto") settings.resolution_scale = kAutoScale;
-  for (uint32_t scale = 2; scale <= kMaxResolutionScale; ++scale) {
-    if (values.resolution_scale.size() == 1 && values.resolution_scale[0] == char('0' + scale)) {
-      settings.resolution_scale = scale;
-    }
-  }
+  if (values.resolution_scale == "auto") settings.resolution_scale = float(kAutoScale);
+  else if (values.resolution_scale == "1") settings.resolution_scale = 1.0f;
+  else if (values.resolution_scale == "1.5") settings.resolution_scale = 1.5f;
+  else if (values.resolution_scale == "2") settings.resolution_scale = 2.0f;
+  else if (values.resolution_scale == "3") settings.resolution_scale = 3.0f;
   for (uint32_t samples : {4u, 8u}) {
     if (values.msaa == kLevelNames[std::bit_width(samples) - 1]) settings.msaa = samples;
   }
@@ -167,7 +166,7 @@ constexpr uint32_t TargetSampleCounts(const TargetSampleLimits& l) {
 }
 
 struct Plan {
-  uint32_t scale = 1;  // the Resolution scale every render target draws at
+  uint32_t scale2 = 2;  // the Resolution scale in half-units (2 = 1x, 3 = 1.5x, 4 = 2x, 6 = 3x)
   bool clamped = false;  // the setting asked for more than the device's image size holds
   guest::OutputPlan output;
   // The global texture sharpness bias (negative is sharper), added to each fetch's own.
@@ -236,7 +235,8 @@ inline bool SharpeningApplies(std::string_view present_effect) {
 // and its offsets (blur, bloom and shadow filter taps) are in guest texels, as Xenia Edge's
 // draw_resolution_scaled_texture_offsets does. Ordinary textures are their guest size.
 constexpr uint32_t TextureOffsetScale(uint32_t texture_scale, bool resolved) {
-  return resolved ? std::clamp(texture_scale, 1u, 4u) : 1;
+  // texture_scale is in half-units (scale2); the offset scale is the integer scale factor.
+  return resolved ? std::clamp(texture_scale / 2u, 1u, 4u) : 1;
 }
 
 // The longest side of any render target the game creates (1280x720 and 1040x1024), which a
@@ -260,8 +260,10 @@ inline constexpr std::array<TargetShape, 0> kPinnedTargets = {};
 constexpr uint32_t TargetScale(uint32_t plan_scale, const TargetShape& target,
                                std::span<const TargetShape> pinned = kPinnedTargets) {
   for (const TargetShape& pin : pinned) {
-    if (pin == target) return 1;
+    if (pin == target) return 2;
   }
+  if (target.guest_width <= 640 && target.guest_height <= 360) return 2;
+  if (target.guest_width == 1040 && target.guest_height == 1024 && target.is_depth) return 2;
   return plan_scale;
 }
 
@@ -269,26 +271,30 @@ constexpr uint32_t TargetScale(uint32_t plan_scale, const TargetShape& target,
 inline Plan MakePlan(const Settings& settings, uint32_t window_width, uint32_t window_height,
                         const DeviceLimits& device) {
   Plan plan;
-  uint32_t requested = settings.resolution_scale;
+  float requested = settings.resolution_scale;
   const uint32_t shown_height = guest::FitWindow(window_width, window_height).height;
-  if (requested == kAutoScale) {
-    // The 16:9 area is shown_height tall and at most 16/9 of it wide, so covering its height
-    // covers its width; bars beside or above it don't count.
-    requested = 1;
-    while (requested < kMaxResolutionScale && 720 * requested < shown_height) ++requested;
+  if (requested == float(kAutoScale)) {
+    // Auto: the smallest of {1, 1.5, 2, 3} whose 720p multiple covers the shown height.
+    const float candidates[] = {1.0f, 1.5f, 2.0f, 3.0f};
+    requested = 3.0f;
+    for (float c : candidates) {
+      if (720.0f * c >= float(shown_height)) { requested = c; break; }
+    }
   }
-  requested = std::clamp(requested, 1u, kMaxResolutionScale);
+  requested = std::clamp(requested, 1.0f, float(kMaxResolutionScale));
   const uint32_t fits = std::max(device.max_image_size / kLargestTargetSide, 1u);
-  plan.scale = std::min(requested, fits);
-  plan.clamped = plan.scale < requested;
-  plan.output = guest::PlanOutput(plan.scale, window_width, window_height);
+  const uint32_t requested2 = (uint32_t)std::lround(requested * 2.0f);
+  const uint32_t fits2 = fits * 2u;
+  plan.scale2 = std::min(requested2, fits2);
+  plan.clamped = plan.scale2 < requested2;
+  plan.output = guest::PlanOutput(plan.scale2, window_width, window_height);
   // Above 1x, when the presenter still scales the frame up, textures are sharpened by as much
   // (the vendors' upscaler rule without its temporal term); a frame drawn at or above the window
   // is supersampled, which sharpens them already. At 1x the bias is 0 whatever the window, so the
   // Original Preset's look stays the original's (ADR-0011; owner decision 2026-10-28).
-  const uint32_t render_height = 720 * plan.scale;
+  const uint32_t render_height = 720u * plan.scale2 / 2u;
   plan.max_lod_bias = device.max_lod_bias;
-  if (plan.scale > 1 && shown_height > render_height) {
+  if (plan.scale2 > 2 && shown_height > render_height) {
     plan.lod_bias = std::max(std::log2(float(render_height) / float(shown_height)),
                              -device.max_lod_bias);
   }
