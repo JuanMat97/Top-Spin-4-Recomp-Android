@@ -582,7 +582,7 @@ enum class DownsampleFilter : uint8_t {
   kBilinear,  // 2:1 steps while the ratio is 2 or more, then one bilinear step
 };
 struct OutputPlan {
-  uint32_t target_scale = 1;
+  uint32_t target_scale = 2;  // in half-units: 2 = 1x, 3 = 1.5x (image_quality.h)
   // The image Native publishes.
   uint32_t output_width = 1280;
   uint32_t output_height = 720;
@@ -601,17 +601,18 @@ constexpr FitArea FitWindow(uint32_t window_width, uint32_t window_height) {
   }
   return {window_width, uint32_t(uint64_t(window_width) * 9 / 16)};
 }
+// render_scale in half-units (2 = 1x, 3 = 1.5x, 4 = 2x).
 constexpr OutputPlan PlanOutput(uint32_t render_scale, uint32_t window_width,
                                 uint32_t window_height) {
   OutputPlan plan;
   plan.target_scale = render_scale;
-  plan.output_width = 1280 * render_scale;
-  plan.output_height = 720 * render_scale;
+  plan.output_width = 1280u * render_scale / 2u;
+  plan.output_height = 720u * render_scale / 2u;
   const FitArea fit = FitWindow(window_width, window_height);
   const uint32_t fit_width = fit.width, fit_height = fit.height;
   // 720p goes to the presenter whatever the window: as before the remaster, and
   // scene runs keep their 1280x720 frames.
-  if (render_scale <= 1 || fit_height == 0 || fit_width == 0 || plan.output_height <= fit_height) {
+  if (render_scale <= 2 || fit_height == 0 || fit_width == 0 || plan.output_height <= fit_height) {
     return plan;
   }
   plan.downsample = true;

@@ -891,8 +891,8 @@ ResolveTarget GetResolveTarget(const FetchConstant& raw, bool red_blue_swapped,
                                uint32_t scale) {
   const xenos::xe_gpu_texture_fetch_t fetch = Decode(raw);
   const uint32_t base_address = ToPhysical(uint32_t(fetch.base_address) << 12);
-  const uint32_t width = (fetch.size_2d.width + 1) * scale;
-  const uint32_t height = (fetch.size_2d.height + 1) * scale;
+  const uint32_t width = (fetch.size_2d.width + 1) * scale / 2;
+  const uint32_t height = (fetch.size_2d.height + 1) * scale / 2;
   FormatInfo info = GetFormatInfo(fetch.format);
   if (fetch.format == xenos::TextureFormat::k_24_8 ||
       fetch.format == xenos::TextureFormat::k_24_8_FLOAT) {
