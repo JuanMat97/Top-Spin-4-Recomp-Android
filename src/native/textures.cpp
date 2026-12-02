@@ -52,6 +52,8 @@ REXCVAR_DEFINE_UINT32(ts4_native_dump_texture, 0, "TopSpin4",
                       "(1: every texture) to native_texture_<address>_<size>.dds when it is "
                       "uploaded");
 
+REXCVAR_DECLARE(uint32_t, ts4_ancho_guest);
+
 namespace topspin4::native::textures {
 
 namespace {
@@ -187,8 +189,11 @@ constexpr uint64_t kEvictAfterFrames = 1800;
 constexpr uint32_t kDynamicStreak = 3;
 constexpr uint64_t kDynamicFrames = 600;
 // A texture of the guest's output size: a whole-screen image, read before its first draw.
-constexpr uint32_t kScreenImageWidth = 1280;
-constexpr uint32_t kScreenImageHeight = 720;
+inline uint32_t ScreenImageWidth() {
+  const uint32_t w = REXCVAR_GET(ts4_ancho_guest);
+  return w ? w : 1280u;
+}
+inline uint32_t ScreenImageHeight() { return 720u; }
 
 // Destroys the texture's image, memory and views once frames in flight are
 // done with them, and frees its bindless slots.
@@ -822,7 +827,7 @@ Binding Bind(const FetchConstant& raw, VkCommandBuffer upload_cb, uint64_t frame
   // first frames of the replay wipe convert Y = U = V = 0 to a green frame. Other new textures
   // stay on the workers; waiting for the players' textures held intro frames up to 84 ms longer.
   wait = wait || (!texture.uploaded &&
-                  ((t.width == kScreenImageWidth && t.height == kScreenImageHeight) ||
+                  ((t.width == ScreenImageWidth() && t.height == ScreenImageHeight()) ||
                    fetch.format == xenos::TextureFormat::k_8));
   const auto start = std::chrono::steady_clock::now();
   FinishJob(texture, upload_cb, wait);

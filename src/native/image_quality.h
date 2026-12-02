@@ -269,30 +269,35 @@ constexpr uint32_t TargetScale(uint32_t plan_scale, const TargetShape& target,
 
 // window_width x window_height: the window's pixel size, 0 before the window has one.
 inline Plan MakePlan(const Settings& settings, uint32_t window_width, uint32_t window_height,
-                        const DeviceLimits& device) {
+                        const DeviceLimits& device,
+                     uint32_t base_width = 1280, uint32_t base_height = 720) {
   Plan plan;
   float requested = settings.resolution_scale;
-  const uint32_t shown_height = guest::FitWindow(window_width, window_height).height;
+  const uint32_t shown_height =
+      guest::FitWindow(window_width, window_height, base_width, base_height).height;
   if (requested == float(kAutoScale)) {
-    // Auto: the smallest of {1, 1.5, 2, 3} whose 720p multiple covers the shown height.
+    // Auto: the smallest of {1, 1.5, 2, 3} whose multiple of the base height covers the shown
+    // height (the base's aspect area: bars beside or above it don't count).
     const float candidates[] = {1.0f, 1.5f, 2.0f, 3.0f};
     requested = 3.0f;
     for (float c : candidates) {
-      if (720.0f * c >= float(shown_height)) { requested = c; break; }
+      if (float(base_height) * c >= float(shown_height)) { requested = c; break; }
     }
   }
   requested = std::clamp(requested, 1.0f, float(kMaxResolutionScale));
-  const uint32_t fits = std::max(device.max_image_size / kLargestTargetSide, 1u);
+  const uint32_t fits =
+      std::max(device.max_image_size / std::max(kLargestTargetSide, base_width), 1u);
   const uint32_t requested2 = (uint32_t)std::lround(requested * 2.0f);
   const uint32_t fits2 = fits * 2u;
   plan.scale2 = std::min(requested2, fits2);
   plan.clamped = plan.scale2 < requested2;
-  plan.output = guest::PlanOutput(plan.scale2, window_width, window_height);
+  plan.output =
+      guest::PlanOutput(plan.scale2, window_width, window_height, base_width, base_height);
   // Above 1x, when the presenter still scales the frame up, textures are sharpened by as much
   // (the vendors' upscaler rule without its temporal term); a frame drawn at or above the window
   // is supersampled, which sharpens them already. At 1x the bias is 0 whatever the window, so the
   // Original Preset's look stays the original's (ADR-0011; owner decision 2026-10-28).
-  const uint32_t render_height = 720u * plan.scale2 / 2u;
+  const uint32_t render_height = base_height * plan.scale2 / 2u;
   plan.max_lod_bias = device.max_lod_bias;
   if (plan.scale2 > 2 && shown_height > render_height) {
     plan.lod_bias = std::max(std::log2(float(render_height) / float(shown_height)),

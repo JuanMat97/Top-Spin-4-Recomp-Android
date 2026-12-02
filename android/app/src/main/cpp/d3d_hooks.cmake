@@ -104,6 +104,7 @@ endif()
 # The main menu rows' hooks override five Swing functions (src/settings/main_menu_rows.h).
 if(TARGET topspin4_Swing_DLL)
     target_sources(topspin4_Swing_DLL PRIVATE "${TOPSPIN4_REPO}/src/settings/main_menu_rows_hooks.cpp")
+    target_sources(topspin4_Swing_DLL PRIVATE "${TOPSPIN4_REPO}/src/settings/wide_aspect_hooks.cpp")
     # The load flash fix's hooks (src/load_flash.h).
     target_sources(topspin4_Swing_DLL PRIVATE "${TOPSPIN4_REPO}/src/load_flash_hooks.cpp")
     # 60 fps cutaways (src/cutaway_rate.h).

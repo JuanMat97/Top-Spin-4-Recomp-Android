@@ -19,6 +19,9 @@ struct MenuSink {
   // ts4_desbloquear_todo: run the game's debug unlock once at the main menu. Read on the guest
   // thread.
   bool (*unlock_all)();
+  // ts4_ancho_guest: the width of the game's backbuffer (0 = the game's own 1280), for the wide
+  // aspect hooks (wide_aspect_hooks.cpp). Read when the game creates its device.
+  uint32_t (*wide_width)();
 };
 
 TS4_D3D_SINK_API MenuSink& GetMenuSink();

@@ -53,6 +53,11 @@ REXCVAR_DEFINE_BOOL(ts4_desbloquear_todo, false, "TopSpin4",
                     "Desbloquea todo el contenido una vez al llegar al menú principal")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
+// Wide aspect (ts4_ancho_guest): wider backbuffer on Android guest. 0 = 1280 (16:9).
+REXCVAR_DEFINE_UINT32(ts4_ancho_guest, 0, "TopSpin4",
+                      "Ancho del backbuffer del juego (0 = 1280, 16:9)")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+
 // Controller remapping (ticket 24, pad_bindings.h): the physical input that drives each input
 // the game sees. Read when the input system is built (remapped_input.cpp).
 #define TS4_PAD_BINDING(input)                                                                 \

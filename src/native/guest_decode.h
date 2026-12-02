@@ -595,20 +595,22 @@ struct FitArea {
   uint32_t width = 0;
   uint32_t height = 0;
 };
-constexpr FitArea FitWindow(uint32_t window_width, uint32_t window_height) {
-  if (uint64_t(window_width) * 9 > uint64_t(window_height) * 16) {
-    return {uint32_t(uint64_t(window_height) * 16 / 9), window_height};
+constexpr FitArea FitWindow(uint32_t window_width, uint32_t window_height,
+                           uint32_t base_width = 1280, uint32_t base_height = 720) {
+  if (uint64_t(window_width) * base_height > uint64_t(window_height) * base_width) {
+    return {uint32_t(uint64_t(window_height) * base_width / base_height), window_height};
   }
-  return {window_width, uint32_t(uint64_t(window_width) * 9 / 16)};
+  return {window_width, uint32_t(uint64_t(window_width) * base_height / base_width)};
 }
 // render_scale in half-units (2 = 1x, 3 = 1.5x, 4 = 2x).
 constexpr OutputPlan PlanOutput(uint32_t render_scale, uint32_t window_width,
-                                uint32_t window_height) {
+                                uint32_t window_height,
+                                uint32_t base_width = 1280, uint32_t base_height = 720) {
   OutputPlan plan;
   plan.target_scale = render_scale;
-  plan.output_width = 1280u * render_scale / 2u;
-  plan.output_height = 720u * render_scale / 2u;
-  const FitArea fit = FitWindow(window_width, window_height);
+  plan.output_width = base_width * render_scale / 2u;
+  plan.output_height = base_height * render_scale / 2u;
+  const FitArea fit = FitWindow(window_width, window_height, base_width, base_height);
   const uint32_t fit_width = fit.width, fit_height = fit.height;
   // 720p goes to the presenter whatever the window: as before the remaster, and
   // scene runs keep their 1280x720 frames.
