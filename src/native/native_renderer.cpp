@@ -94,6 +94,10 @@ REXCVAR_DEFINE_STRING(ts4_native_window_size, "", "TopSpin4",
 REXCVAR_DEFINE_BOOL(ts4_native_render_area, true, "TopSpin4",
                     "Native renderer: begin each pass over only the pixels it draws (a tiled GPU "
                     "loads and stores just those); false covers the whole target");
+REXCVAR_DEFINE_BOOL(ts4_native_pillarbox_2d, true, "TopSpin4",
+                    "Native renderer, with the wide aspect on: frames without a 3D scene (Swing's "
+                    "loading screens, laid out for 1280x720 in the middle) are shown at 16:9 "
+                    "between black bars instead of with the unpainted sides of the wide frame");
 REXCVAR_DEFINE_INT32(ts4_native_trace_frame, -1, "TopSpin4",
                      "Native renderer debugging: log every event of this frame number");
 REXCVAR_DEFINE_UINT32(ts4_native_debug_resolve, 0, "TopSpin4",
@@ -437,6 +441,12 @@ struct State {
   };
   std::vector<HalfImage> halves;
   uint64_t frame = 0;
+  // Depth-tested draws this frame into a target as wide as the wide backbuffer (the 3D scene),
+  // all depth-tested draws, and the frames in a row without the former (ts4_native_pillarbox_2d).
+  uint32_t wide_depth_draws = 0;
+  uint32_t depth_draws = 0;
+  uint32_t flat_frames = 0;
+  bool pillarboxed = false;
   bool recording = false;
   // Blocks of this frame's upload ring that later draws reuse while their
   // contents do not change (reset with the ring each frame).
@@ -2941,6 +2951,12 @@ const VertexLayout* PrepareDraw(const uint8_t* base, const uint8_t* d3d,
     SkipDraw(Skip::kNoRenderTarget, pixel_shader->hash);
     return nullptr;
   }
+  if (depth_control & 2) {  // Z_ENABLE
+    ++g.depth_draws;
+    if (g.active_color && g.active_color->guest_width >= BaseWidth()) {
+      ++g.wide_depth_draws;
+    }
+  }
 
   if (REXCVAR_GET(ts4_native_debug_skip_ps) &&
       pixel_shader->hash == REXCVAR_GET(ts4_native_debug_skip_ps)) {
@@ -3666,10 +3682,11 @@ OutputPlan PlanForWindow() { return g.plan.output; }
 
 void BlitImage(VkCommandBuffer cb, VkImage from, uint32_t from_width, uint32_t from_height,
                VkImage to, uint32_t to_width, uint32_t to_height, uint32_t to_left = 0,
-               uint32_t to_right = 0) {
+               uint32_t to_right = 0, uint32_t from_left = 0) {
   VkImageBlit blit = {};
   blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-  blit.srcOffsets[1] = {int32_t(from_width), int32_t(from_height), 1};
+  blit.srcOffsets[0] = {int32_t(from_left), 0, 0};
+  blit.srcOffsets[1] = {int32_t(from_left + from_width), int32_t(from_height), 1};
   blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
   blit.dstOffsets[0] = {int32_t(to_left), 0, 0};
   blit.dstOffsets[1] = {int32_t(to_right ? to_right : to_width), int32_t(to_height), 1};
@@ -3705,16 +3722,16 @@ State::HalfImage& HalfImageAt(size_t index, uint32_t width, uint32_t height) {
 // Copies the front buffer into the slot's output image, filtered down to the
 // output size when the plan says so: 2:1 box steps (a linear blit at exactly
 // half size averages 2x2 texels), then one bilinear blit for any rest.
+// middle_16x9: show only the middle 16:9 of a wider frame (ts4_native_pillarbox_2d).
 void BlitToOutput(VkCommandBuffer cb, const textures::ResolveTarget& source,
-                  const OutputPlan& plan, FrameSlot& slot) {
+                  const OutputPlan& plan, FrameSlot& slot, bool middle_16x9) {
   VkImage from = source.image;
   uint32_t from_width = source.width, from_height = source.height;
   const uint32_t steps = plan.downsample ? plan.halvings : 0;
   for (uint32_t i = 0; i < steps; ++i) {
     const bool last_box = i + 1 == steps && plan.filter == DownsampleFilter::kBox;
     if (last_box) {
-      BlitImage(cb, from, from_width, from_height, slot.image, slot.width, slot.height);
-      return;
+      break;  // the blit below is the last 2:1 step
     }
     State::HalfImage& half = HalfImageAt(i, from_width / 2, from_height / 2);
     ImageBarrier(cb, half.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
@@ -3726,9 +3743,17 @@ void BlitToOutput(VkCommandBuffer cb, const textures::ResolveTarget& source,
     from_width = half.width;
     from_height = half.height;
   }
+  // The part of the frame shown: all of it, or its middle 16:9.
+  uint32_t shown = from_width, shown_left = 0;
+  if (middle_16x9) {
+    shown = std::min(from_width, uint32_t(uint64_t(from_height) * 16 / 9));
+    shown_left = (from_width - shown) / 2;
+  }
   // A frame narrower than the output (the Loader's 16:9 intros and loading screens with the wide
-  // aspect on) is shown at its own shape, centred between black bars, not stretched.
-  const uint64_t fitted = uint64_t(slot.height) * source.width / source.height;
+  // aspect on, or the middle 16:9) is shown at its own shape, centred between black bars, not
+  // stretched.
+  const uint64_t fitted = uint64_t(slot.height) * shown / from_height;
+  uint32_t left = 0, right = slot.width;
   if (fitted + 2 < slot.width) {
     const VkClearColorValue black = {};
     const VkImageSubresourceRange range = vk_util::InitializeSubresourceRange();
@@ -3736,12 +3761,11 @@ void BlitToOutput(VkCommandBuffer cb, const textures::ResolveTarget& source,
                                    1, &range);
     ImageBarrier(cb, slot.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                  VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-    const uint32_t left = uint32_t((slot.width - fitted) / 2);
-    BlitImage(cb, from, from_width, from_height, slot.image, slot.width, slot.height, left,
-              left + uint32_t(fitted));
-    return;
+    left = uint32_t((slot.width - fitted) / 2);
+    right = left + uint32_t(fitted);
   }
-  BlitImage(cb, from, from_width, from_height, slot.image, slot.width, slot.height);
+  BlitImage(cb, from, shown, from_height, slot.image, slot.width, slot.height, left, right,
+            shown_left);
 }
 
 void OnPresent(const uint8_t* base, uint32_t device, uint32_t front_buffer) {
@@ -3764,11 +3788,11 @@ void OnPresent(const uint8_t* base, uint32_t device, uint32_t front_buffer) {
     const Stats& s = g.stats;
     REXLOG_INFO("native renderer: frame {}: drawn={} drawn_indexed={} drawn_non_indexed={} "
                 "clears={} resolves={} pipelines={} render_thread_modules={} render_targets={} "
-                "readbacks={} readback_ms={:.1f} {}",
+                "readbacks={} readback_ms={:.1f} depth_draws={}/{} {}",
                 g.frame, s.drawn, s.drawn_indexed, s.drawn_non_indexed, s.clears, s.resolves,
                 pipelines::Count(), shader_library::RenderThreadModules(),
                 g.render_targets.size(), g.readbacks_delivered, g.readback_ns_total / 1e6,
-                pipelines::TakeLinkStats());
+                g.wide_depth_draws, g.depth_draws, pipelines::TakeLinkStats());
     g.stats = {};
     g.readback_ns_total = 0;
   }
@@ -3815,10 +3839,28 @@ void OnPresent(const uint8_t* base, uint32_t device, uint32_t front_buffer) {
       source = {target.image, target.format, target.width, target.height, &target.layout};
     }
   }
+  // With the wide aspect on, a frame with no 3D scene drawn wide (loading screens) only has the
+  // game's 1280x720 layout in its middle; the sides hold the clear colour (the blue of Swing's
+  // loading screen) or background edges stretched by clamping. Four such frames in a row show
+  // the middle 16:9 between black bars; the first frame with a scene goes back to the full width.
+  // A scene has dozens of depth-tested draws (the practice ground about 88); Swing's loading
+  // frames, presented from two threads, up to 17 (APK 37 log, 04/12).
+  constexpr uint32_t kSceneDepthDraws = 32;
+  g.flat_frames = g.wide_depth_draws >= kSceneDepthDraws ? 0 : g.flat_frames + 1;
+  const bool pillarbox = BaseWidth() > 1280 && REXCVAR_GET(ts4_native_pillarbox_2d) &&
+                         g.flat_frames >= 4;
+  if (pillarbox != g.pillarboxed) {
+    REXLOG_INFO("native renderer: frame {}: {} ({} depth draws, {} wide)", g.frame,
+                pillarbox ? "2D frames, middle 16:9 between black bars" : "3D, full width",
+                g.depth_draws, g.wide_depth_draws);
+    g.pillarboxed = pillarbox;
+  }
+  g.wide_depth_draws = 0;
+  g.depth_draws = 0;
   if (source.image) {
     ImageBarrier(cb, source.image, VK_IMAGE_ASPECT_COLOR_BIT, *source.layout,
                  VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
-    BlitToOutput(cb, source, plan, slot);
+    BlitToOutput(cb, source, plan, slot, pillarbox);
     ImageBarrier(cb, source.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                  VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     *source.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
