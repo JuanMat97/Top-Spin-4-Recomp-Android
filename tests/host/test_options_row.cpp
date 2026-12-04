@@ -20,6 +20,15 @@ TEST_CASE("The two rows are relabelled and nothing else is") {
   CHECK(main_menu::LabelFor("").empty());
 }
 
+TEST_CASE("The rows speak the game's language, English when it has no text of its own") {
+  CHECK(main_menu::LabelFor("MainButtonText3DConfig", main_menu::kSpanish) == "AJUSTES DE PC");
+  CHECK(main_menu::LabelFor("MainButtonTextMoveTutorial", main_menu::kFrench) ==
+        "QUITTER VERS LE BUREAU");
+  CHECK(main_menu::LabelFor("MainButtonText3DConfig", main_menu::kFrench) == "RÉGLAGES PC");
+  CHECK(main_menu::LabelFor("MainButtonTextMoveTutorial", 2 /* Japanese */) == "EXIT TO DESKTOP");
+  CHECK(main_menu::LabelFor("MainButtonTextOptions", main_menu::kSpanish).empty());
+}
+
 TEST_CASE("The rows' scene changes from the menu become the two actions") {
   using main_menu::SceneAction;
   constexpr std::string_view menu = "S4MainMenu";

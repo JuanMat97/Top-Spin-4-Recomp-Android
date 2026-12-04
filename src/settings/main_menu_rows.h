@@ -8,6 +8,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -20,14 +21,35 @@ inline constexpr std::string_view kMenuList = "MainMenu";
 // The text IDs of the two rows and what they say instead.
 inline constexpr std::string_view kSettingsLabelId = "MainButtonText3DConfig";
 inline constexpr std::string_view kExitLabelId = "MainButtonTextMoveTutorial";
+// The game's language (the user_language cvar, an XLanguage): the rows speak it. Labels are
+// Latin-1 bytes, widened one by one to the UTF-16 the menu draws.
+inline constexpr uint32_t kEnglish = 1, kGerman = 3, kFrench = 4, kSpanish = 5, kItalian = 6;
+
+struct RowLabels {
+  std::string_view settings;
+  std::string_view exit;
+};
+
+inline RowLabels LabelsFor(uint32_t language) {
 #if defined(__ANDROID__)
-// En el celular no hay PC ni escritorio: salir vuelve al launcher.
-inline constexpr std::string_view kSettingsLabel = "AJUSTES DEL PORT";
-inline constexpr std::string_view kExitLabel = "SALIR AL LAUNCHER";
+  // On the phone there is no PC or desktop: exiting goes back to the launcher.
+  switch (language) {
+    case kSpanish: return {"AJUSTES DEL PORT", "SALIR AL LAUNCHER"};
+    case kFrench: return {"RÉGLAGES DU PORT", "QUITTER VERS LE LANCEUR"};
+    case kGerman: return {"PORT-EINSTELLUNGEN", "ZURÜ""CK ZUM LAUNCHER"};
+    case kItalian: return {"IMPOSTAZIONI DEL PORT", "ESCI AL LAUNCHER"};
+    default: return {"PORT SETTINGS", "EXIT TO LAUNCHER"};
+  }
 #else
-inline constexpr std::string_view kSettingsLabel = "PC SETTINGS";
-inline constexpr std::string_view kExitLabel = "EXIT TO DESKTOP";
+  switch (language) {
+    case kSpanish: return {"AJUSTES DE PC", "SALIR AL ESCRITORIO"};
+    case kFrench: return {"RÉGLAGES PC", "QUITTER VERS LE BUREAU"};
+    case kGerman: return {"PC-EINSTELLUNGEN", "ZUM DESKTOP"};
+    case kItalian: return {"IMPOSTAZIONI PC", "ESCI AL DESKTOP"};
+    default: return {"PC SETTINGS", "EXIT TO DESKTOP"};
+  }
 #endif
+}
 
 // The scenes the two rows change to when chosen.
 inline constexpr std::string_view kSettingsScene = "S4Xbox3DDisclaimer";
@@ -37,9 +59,9 @@ inline constexpr std::string_view kExitScene = "S4MoveTutorialMain";
 inline constexpr std::string_view kUpdateListPrint = "S4MainMenu: EXPORT_UpdateList";
 
 // What the row says for this text ID; empty if the ID is not one of ours.
-inline std::string_view LabelFor(std::string_view text_id) {
-  if (text_id == kSettingsLabelId) return kSettingsLabel;
-  if (text_id == kExitLabelId) return kExitLabel;
+inline std::string_view LabelFor(std::string_view text_id, uint32_t language = kEnglish) {
+  if (text_id == kSettingsLabelId) return LabelsFor(language).settings;
+  if (text_id == kExitLabelId) return LabelsFor(language).exit;
   return {};
 }
 

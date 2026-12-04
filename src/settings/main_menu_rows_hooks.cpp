@@ -21,6 +21,7 @@
 #include <string_view>
 
 #include <rex/hook.h>
+#include <rex/system/flags.h>
 
 #include "settings/main_menu_rows.h"
 #include "settings/main_menu_sink.h"
@@ -282,7 +283,8 @@ REX_HOOK_RAW(sub_881EC108) {
   const uint32_t out = ctx.r5.u32;
   std::string_view label;
   if (Plausible(text_id) && Plausible(out)) {
-    label = menu::LabelFor(ReadCString(base, Load32(base, text_id), 40));
+    label = menu::LabelFor(ReadCString(base, Load32(base, text_id), 40),
+                           REXCVAR_GET(user_language));
   }
   __imp__sub_881EC108(ctx, base);
   if (label.empty()) return;
