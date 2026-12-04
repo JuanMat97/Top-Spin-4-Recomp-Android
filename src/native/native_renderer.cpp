@@ -3603,12 +3603,14 @@ static void RaiseRenderThreadPriority() {
 OutputPlan PlanForWindow() { return g.plan.output; }
 
 void BlitImage(VkCommandBuffer cb, VkImage from, uint32_t from_width, uint32_t from_height,
-               VkImage to, uint32_t to_width, uint32_t to_height) {
+               VkImage to, uint32_t to_width, uint32_t to_height, uint32_t to_left = 0,
+               uint32_t to_right = 0) {
   VkImageBlit blit = {};
   blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
   blit.srcOffsets[1] = {int32_t(from_width), int32_t(from_height), 1};
   blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-  blit.dstOffsets[1] = {int32_t(to_width), int32_t(to_height), 1};
+  blit.dstOffsets[0] = {int32_t(to_left), 0, 0};
+  blit.dstOffsets[1] = {int32_t(to_right ? to_right : to_width), int32_t(to_height), 1};
   g_vk.vkCmdBlitImage(cb, from, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to,
                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR);
 }
@@ -3661,6 +3663,21 @@ void BlitToOutput(VkCommandBuffer cb, const textures::ResolveTarget& source,
     from = half.image;
     from_width = half.width;
     from_height = half.height;
+  }
+  // A frame narrower than the output (the Loader's 16:9 intros and loading screens with the wide
+  // aspect on) is shown at its own shape, centred between black bars, not stretched.
+  const uint64_t fitted = uint64_t(slot.height) * source.width / source.height;
+  if (fitted + 2 < slot.width) {
+    const VkClearColorValue black = {};
+    const VkImageSubresourceRange range = vk_util::InitializeSubresourceRange();
+    g_vk.dfn->vkCmdClearColorImage(cb, slot.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black,
+                                   1, &range);
+    ImageBarrier(cb, slot.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                 VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    const uint32_t left = uint32_t((slot.width - fitted) / 2);
+    BlitImage(cb, from, from_width, from_height, slot.image, slot.width, slot.height, left,
+              left + uint32_t(fitted));
+    return;
   }
   BlitImage(cb, from, from_width, from_height, slot.image, slot.width, slot.height);
 }
