@@ -91,6 +91,9 @@ REXCVAR_DEFINE_STRING(ts4_native_window_size, "", "TopSpin4",
                       "Native renderer debugging: plan the output for a window of this size "
                       "(WIDTHxHEIGHT, e.g. 1920x1080) instead of the real one, so a hidden-window "
                       "scene run dumps what a player's window shows");
+REXCVAR_DEFINE_BOOL(ts4_native_render_area, true, "TopSpin4",
+                    "Native renderer: begin each pass over only the pixels it draws (a tiled GPU "
+                    "loads and stores just those); false covers the whole target");
 REXCVAR_DEFINE_INT32(ts4_native_trace_frame, -1, "TopSpin4",
                      "Native renderer debugging: log every event of this frame number");
 REXCVAR_DEFINE_UINT32(ts4_native_debug_resolve, 0, "TopSpin4",
@@ -453,6 +456,8 @@ struct State {
   RenderTarget* active_color = nullptr;
   bool active_gamma = false;  // rendering through active_color's gamma_view
   RenderTarget* active_depth = nullptr;
+  // The render area of the active pass (EnsureRendering).
+  VkRect2D active_area = {};
   // The depth target last rendered with, for depth resolves whose registers
   // name no target the renderer knows.
   RenderTarget* last_depth = nullptr;
@@ -1561,6 +1566,35 @@ RenderTarget& SingleSample(RenderTarget& target) {
   return twin;
 }
 
+// The screen scissor intersected with the window scissor, in color's pixels; it clips UI such
+// as the menus' scrolling tickers to their boxes.
+VkRect2D GuestScissor(const uint8_t* d3d, const RenderTarget& color) {
+  const uint32_t tl = ReadReg(d3d, PA_SC_SCREEN_SCISSOR_TL);
+  const uint32_t br = ReadReg(d3d, PA_SC_SCREEN_SCISSOR_BR);
+  int32_t left = int32_t(tl & 0x7FFF), top = int32_t((tl >> 16) & 0x7FFF);
+  int32_t right = int32_t(br & 0x7FFF), bottom = int32_t((br >> 16) & 0x7FFF);
+  if (!(right > left && bottom > top)) {
+    left = top = 0;
+    right = bottom = INT32_MAX;
+  }
+  const uint32_t window_tl = ReadReg(d3d, PA_SC_WINDOW_SCISSOR_TL);
+  const uint32_t window_br = ReadReg(d3d, PA_SC_WINDOW_SCISSOR_BR);
+  if (window_br) {
+    left = std::max(left, int32_t(window_tl & 0x7FFF));
+    top = std::max(top, int32_t((window_tl >> 16) & 0x7FFF));
+    right = std::min(right, int32_t(window_br & 0x7FFF));
+    bottom = std::min(bottom, int32_t((window_br >> 16) & 0x7FFF));
+  }
+  const int32_t s = int32_t(color.scale);
+  left = std::min<int32_t>(int32_t((int64_t)left * s / 2), int32_t(color.width));
+  top = std::min<int32_t>(int32_t((int64_t)top * s / 2), int32_t(color.height));
+  right = std::min<int32_t>(int32_t(((int64_t)right * s + 1) / 2), int32_t(color.width));
+  bottom = std::min<int32_t>(int32_t(((int64_t)bottom * s + 1) / 2), int32_t(color.height));
+  // An empty rectangle draws nothing, as on the console.
+  return {{left, top},
+          {uint32_t(std::max(right - left, 0)), uint32_t(std::max(bottom - top, 0))}};
+}
+
 // Begins dynamic rendering into the guest's current render targets unless it
 // is already active with them.
 // Clears made as the pass's load operations (clear_plan.h): a fast clear on AMD.
@@ -1571,7 +1605,29 @@ struct PassClears {
 };
 
 // With clears, the pass is begun again whatever is active, clearing those aspects as it loads.
-bool EnsureRendering(const uint8_t* d3d, bool need_depth, const PassClears* clears = nullptr) {
+bool Contains(const VkRect2D& outer, const VkRect2D& inner) {
+  return inner.offset.x >= outer.offset.x && inner.offset.y >= outer.offset.y &&
+         inner.offset.x + int64_t(inner.extent.width) <=
+             outer.offset.x + int64_t(outer.extent.width) &&
+         inner.offset.y + int64_t(inner.extent.height) <=
+             outer.offset.y + int64_t(outer.extent.height);
+}
+
+VkRect2D Union(const VkRect2D& a, const VkRect2D& b) {
+  const int32_t left = std::min(a.offset.x, b.offset.x), top = std::min(a.offset.y, b.offset.y);
+  const int64_t right = std::max(a.offset.x + int64_t(a.extent.width),
+                                 b.offset.x + int64_t(b.extent.width));
+  const int64_t bottom = std::max(a.offset.y + int64_t(a.extent.height),
+                                  b.offset.y + int64_t(b.extent.height));
+  return {{left, top}, {uint32_t(right - left), uint32_t(bottom - top)}};
+}
+
+// need: the pixels the next command touches (the guest scissor when null). The pass covers only
+// those (grown, and begun again, when a later command needs more): on a tiled GPU each pass loads
+// and stores its whole area, and Swing draws one small quad per pass into its 2400x1080 scene
+// target nine times a frame (the bloom's downsample chain), each followed by a resolve.
+bool EnsureRendering(const uint8_t* d3d, bool need_depth, const PassClears* clears = nullptr,
+                     const VkRect2D* need = nullptr) {
   RenderTarget* color = CurrentColorTarget(d3d, true);
   if (!color) {
     return false;
@@ -1582,9 +1638,29 @@ bool EnsureRendering(const uint8_t* d3d, bool need_depth, const PassClears* clea
   // blends in linear and encodes on write as Xenos does.
   const bool gamma =
       color->gamma_view && ColorTargetIsGamma((ReadReg(d3d, RB_COLOR_INFO) >> 16) & 0xF);
-  if (!clears && g.rendering && g.active_color == color && g.active_gamma == gamma &&
-      (!need_depth || g.active_depth == depth)) {
-    return true;
+  const VkRect2D full = {{0, 0},
+                         {depth ? std::min(color->width, depth->width) : color->width,
+                          depth ? std::min(color->height, depth->height) : color->height}};
+  VkRect2D area = full;
+  if (!clears && REXCVAR_GET(ts4_native_render_area)) {
+    VkRect2D want = need ? *need : GuestScissor(d3d, *color);
+    if (want.extent.width == 0 || want.extent.height == 0) {
+      want = {{0, 0}, {1, 1}};
+    }
+    area = Contains(full, want) ? want : full;
+  }
+  const bool same_pass = !clears && g.rendering && g.active_color == color &&
+                         g.active_gamma == gamma && (!need_depth || g.active_depth == depth);
+  if (same_pass) {
+    if (Contains(g.active_area, area)) {
+      return true;
+    }
+    area = Union(g.active_area, area);
+  }
+  // Most of the target: the whole of it, so a pass is not begun again as it grows.
+  if (uint64_t(area.extent.width) * area.extent.height * 2 >
+      uint64_t(full.extent.width) * full.extent.height) {
+    area = full;
   }
   EndRendering();
   TransitionTarget(*color, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
@@ -1639,9 +1715,7 @@ bool EnsureRendering(const uint8_t* d3d, bool need_depth, const PassClears* clea
   }
   VkRenderingInfo rendering_info = {VK_STRUCTURE_TYPE_RENDERING_INFO};
   // Attachments of different sizes: the area is what both hold.
-  rendering_info.renderArea = {{0, 0},
-                               {depth ? std::min(color->width, depth->width) : color->width,
-                                depth ? std::min(color->height, depth->height) : color->height}};
+  rendering_info.renderArea = area;
   rendering_info.layerCount = 1;
   rendering_info.colorAttachmentCount = 1;
   rendering_info.pColorAttachments = &color_attachment;
@@ -1659,6 +1733,7 @@ bool EnsureRendering(const uint8_t* d3d, bool need_depth, const PassClears* clea
   g.active_color = color;
   g.active_gamma = gamma;
   g.active_depth = depth;
+  g.active_area = area;
   if (depth) {
     g.last_depth = depth;
   }
@@ -1718,33 +1793,11 @@ void SetDynamicState(const uint8_t* d3d, VkCommandBuffer cb) {
     viewport.width = float(g.active_color->width);
   }
 
-  // The screen scissor intersected with the window scissor, which clips
-  // UI such as the menus' scrolling tickers to their boxes.
+  const VkRect2D scissor = GuestScissor(d3d, *g.active_color);
   const uint32_t tl = ReadReg(d3d, PA_SC_SCREEN_SCISSOR_TL);
   const uint32_t br = ReadReg(d3d, PA_SC_SCREEN_SCISSOR_BR);
-  int32_t left = int32_t(tl & 0x7FFF), top = int32_t((tl >> 16) & 0x7FFF);
-  int32_t right = int32_t(br & 0x7FFF), bottom = int32_t((br >> 16) & 0x7FFF);
-  if (!(right > left && bottom > top)) {
-    left = top = 0;
-    right = bottom = INT32_MAX;
-  }
   const uint32_t window_tl = ReadReg(d3d, PA_SC_WINDOW_SCISSOR_TL);
   const uint32_t window_br = ReadReg(d3d, PA_SC_WINDOW_SCISSOR_BR);
-  if (window_br) {
-    left = std::max(left, int32_t(window_tl & 0x7FFF));
-    top = std::max(top, int32_t((window_tl >> 16) & 0x7FFF));
-    right = std::min(right, int32_t(window_br & 0x7FFF));
-    bottom = std::min(bottom, int32_t((window_br >> 16) & 0x7FFF));
-  }
-  const int32_t s = int32_t(g.active_color->scale);
-  left = std::min<int32_t>(int32_t((int64_t)left * s / 2), int32_t(g.active_color->width));
-  top = std::min<int32_t>(int32_t((int64_t)top * s / 2), int32_t(g.active_color->height));
-  right = std::min<int32_t>(int32_t(((int64_t)right * s + 1) / 2), int32_t(g.active_color->width));
-  bottom = std::min<int32_t>(int32_t(((int64_t)bottom * s + 1) / 2), int32_t(g.active_color->height));
-  // An empty rectangle draws nothing, as on the console.
-  const VkRect2D scissor = {{left, top},
-                            {uint32_t(std::max(right - left, 0)),
-                             uint32_t(std::max(bottom - top, 0))}};
   TRACE("  viewport {:.1f},{:.1f} {:.1f}x{:.1f} scissor {},{} {}x{} (screen {:08X} {:08X} "
         "window {:08X} {:08X})",
         viewport.x, viewport.y, viewport.width, viewport.height, scissor.offset.x,
@@ -2419,8 +2472,17 @@ void OnClear(const uint8_t* base, uint32_t device, uint32_t flags, const int32_t
           color ? LoadBEFloat(base + color) : -1.0f, depth);
     return;
   }
-  if (!EnsureRendering(d3d, clear_depth_stencil)) {
-    return;
+  {
+    RenderTarget* target_now = CurrentColorTarget(d3d, true);
+    if (!target_now) {
+      return;
+    }
+    const ClearRect r = ClearRect::Of(rect, target_now->scale, target_now->width,
+                                      target_now->height);
+    const VkRect2D need = {{r.x, r.y}, {r.width, r.height}};
+    if (!EnsureRendering(d3d, clear_depth_stencil, nullptr, &need)) {
+      return;
+    }
   }
   ++g.stats.clears;
   TRACE("clear flags {:X} rect {} {} {} {} colour {} depth {}", flags, rect[0], rect[1], rect[2],
