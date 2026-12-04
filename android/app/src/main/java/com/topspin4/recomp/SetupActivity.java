@@ -2,6 +2,7 @@ package com.topspin4.recomp;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.database.Cursor;
@@ -10,14 +11,22 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Shader;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Switch;
+import android.text.SpannableString;
+import android.text.style.ForegroundColorSpan;
 import android.widget.TextView;
 import java.io.File;
 import java.io.IOException;
@@ -31,7 +40,7 @@ public final class SetupActivity extends Activity {
     private Ajustes ajustes;
     private LinearLayout contenido;
     private int seccion;
-    private boolean ocupado, tuLista, jugarYaPendiente;
+    private boolean ocupado, tuLista, jugarYaPendiente, principal = true;
     // Pruebas de rendimiento por adb: am start ... --ez jugar_ya true --esa cvars_extra "--a=1,--b=2".
     private String[] cvarsExtra;
     private String aviso = "Elegí tu ISO y la actualización TU1 para preparar la cancha.";
@@ -41,6 +50,7 @@ public final class SetupActivity extends Activity {
         super.onCreate(estado);
         ajustes = new Ajustes(this);
         seccion = estado == null ? 0 : estado.getInt("seccion", 0);
+        principal = estado == null ? true : estado.getBoolean("principal", true);
         jugarYaPendiente = estado == null
                 ? getIntent().getBooleanExtra("jugar_ya", false)
                 : estado.getBoolean("jugar_ya_pendiente", false);
@@ -60,6 +70,7 @@ public final class SetupActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle estado) {
         estado.putInt("seccion", seccion);
+        estado.putBoolean("principal", principal);
         estado.putBoolean("jugar_ya_pendiente", jugarYaPendiente);
         super.onSaveInstanceState(estado);
     }
@@ -70,12 +81,18 @@ public final class SetupActivity extends Activity {
     }
 
     private void dibujar() {
-        boolean ancho = getResources().getConfiguration().screenWidthDp >= 600;
-        LinearLayout raiz = new LinearLayout(this);
-        raiz.setOrientation(ancho ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        raiz.setBackgroundColor(Interfaz.FONDO);
-        raiz.setPadding(dp(24), dp(16), dp(24), dp(16));
-        raiz.setOnApplyWindowInsetsListener((v, insets) -> {
+        if (principal) dibujarMosaicos();
+        else dibujarSeccion();
+    }
+
+    private void dibujarMosaicos() {
+        FrameLayout raiz = new FrameLayout(this);
+        raiz.setClipChildren(false);
+        raiz.addView(new FondoPizarra(this), new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setClipChildren(false);
+        panel.setOnApplyWindowInsetsListener((v, insets) -> {
             int izquierda = insets.getSystemWindowInsetLeft(), derecha = insets.getSystemWindowInsetRight();
             if (android.os.Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
                 izquierda = Math.max(izquierda, insets.getDisplayCutout().getSafeInsetLeft());
@@ -85,33 +102,102 @@ public final class SetupActivity extends Activity {
                     dp(24) + derecha, dp(16) + insets.getSystemWindowInsetBottom());
             return insets;
         });
-        LinearLayout menu = Interfaz.columna(this);
-        TextView marca = Interfaz.texto(this, "TOP SPIN 4", 27, Interfaz.TEXTO);
-        marca.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        if (android.os.Build.VERSION.SDK_INT >= 28) marca.setAccessibilityHeading(true);
-        menu.addView(marca);
-        TextView motor = Interfaz.texto(this, "RECOMP  /  XENOS", 12, Interfaz.ACENTO);
-        motor.setLetterSpacing(.12f);
-        motor.setPadding(0, dp(4), 0, dp(20));
-        menu.addView(motor);
-        for (int i = 0; i < SECCIONES.length; i++) {
-            final int opcion = i;
-            Button boton = Interfaz.boton(this, SECCIONES[i], seccion == i, () -> { seccion = opcion; dibujar(); });
-            boton.setSelected(seccion == i);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            lp.bottomMargin = dp(8);
-            menu.addView(boton, lp);
-        }
-        ScrollView menuScroll = new ScrollView(this);
-        menuScroll.setFillViewport(true);
-        menuScroll.addView(menu);
-        raiz.addView(menuScroll, new LinearLayout.LayoutParams(ancho ? dp(208) : -1, ancho ? -1 : dp(156)));
+        SpannableString tituloTexto = new SpannableString("TOP SPIN 4");
+        int idx4 = tituloTexto.toString().indexOf("4");
+        if (idx4 >= 0) tituloTexto.setSpan(new ForegroundColorSpan(Interfaz.LIMA), idx4, idx4 + 1, 0);
+        TextView titulo = new TextView(this);
+        titulo.setText(tituloTexto);
+        titulo.setTextColor(0xFFFFFFFF);
+        titulo.setTextSize(44);
+        titulo.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD | Typeface.ITALIC));
+        if (android.os.Build.VERSION.SDK_INT >= 28) titulo.setAccessibilityHeading(true);
+        panel.addView(titulo);
+        Mosaico.Grilla grilla = new Mosaico.Grilla(this);
+        View jugar = Mosaico.crearJugar(this, this::accionJugar);
+        View ajustesM = Mosaico.crearChico(this, "AJUSTES", Interfaz.MARINO, R.drawable.ic_engranaje, false, () -> abrir(1));
+        View partidasM = Mosaico.crearChico(this, "PARTIDAS", Interfaz.VERDE, R.drawable.ic_raquetas, false, () -> abrir(2));
+        View controlesM = Mosaico.crearChico(this, "CONTROLES", Interfaz.LIMA, R.drawable.ic_mando, true, () -> abrir(3));
+        View driverM = Mosaico.crearChico(this, "DRIVER", Interfaz.MARINO, R.drawable.ic_velocimetro, false, () -> abrir(4));
+        grilla.addView(jugar);
+        grilla.addView(ajustesM);
+        grilla.addView(partidasM);
+        grilla.addView(controlesM);
+        grilla.addView(driverM);
+        LinearLayout.LayoutParams lpGrilla = new LinearLayout.LayoutParams(-1, 0, 1);
+        lpGrilla.topMargin = dp(16);
+        panel.addView(grilla, lpGrilla);
+        TextView estado = Interfaz.texto(this, aviso, 13, Interfaz.SECUNDARIO);
+        estado.setPadding(0, dp(8), 0, 0);
+        estado.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        panel.addView(estado);
+        raiz.addView(panel, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(raiz);
+        raiz.requestApplyInsets();
+        // Recorrido del mando: JUGAR ↔ columna 2×2, sin cruzarse.
+        jugar.setId(View.generateViewId());
+        ajustesM.setId(View.generateViewId());
+        partidasM.setId(View.generateViewId());
+        controlesM.setId(View.generateViewId());
+        driverM.setId(View.generateViewId());
+        jugar.setNextFocusRightId(ajustesM.getId());
+        jugar.setNextFocusLeftId(jugar.getId());
+        jugar.setNextFocusDownId(controlesM.getId());
+        jugar.setNextFocusUpId(jugar.getId());
+        ajustesM.setNextFocusLeftId(jugar.getId());
+        ajustesM.setNextFocusRightId(partidasM.getId());
+        ajustesM.setNextFocusDownId(controlesM.getId());
+        ajustesM.setNextFocusUpId(jugar.getId());
+        partidasM.setNextFocusLeftId(ajustesM.getId());
+        partidasM.setNextFocusRightId(partidasM.getId());
+        partidasM.setNextFocusDownId(driverM.getId());
+        partidasM.setNextFocusUpId(jugar.getId());
+        controlesM.setNextFocusLeftId(jugar.getId());
+        controlesM.setNextFocusRightId(driverM.getId());
+        controlesM.setNextFocusUpId(ajustesM.getId());
+        controlesM.setNextFocusDownId(controlesM.getId());
+        driverM.setNextFocusLeftId(controlesM.getId());
+        driverM.setNextFocusRightId(driverM.getId());
+        driverM.setNextFocusUpId(partidasM.getId());
+        driverM.setNextFocusDownId(driverM.getId());
+        jugar.post(jugar::requestFocus);
+    }
+
+    private void abrir(int opcion) {
+        seccion = opcion;
+        principal = false;
+        dibujar();
+    }
+
+    private void accionJugar() {
+        if (!ocupado && tuLista && !ajustes.iso().isEmpty()) jugar();
+        else abrir(0);
+    }
+
+    private void dibujarSeccion() {
+        FrameLayout raiz = new FrameLayout(this);
+        raiz.setClipChildren(false);
+        raiz.addView(new FondoPizarra(this), new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setOnApplyWindowInsetsListener((v, insets) -> {
+            int izquierda = insets.getSystemWindowInsetLeft(), derecha = insets.getSystemWindowInsetRight();
+            if (android.os.Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
+                izquierda = Math.max(izquierda, insets.getDisplayCutout().getSafeInsetLeft());
+                derecha = Math.max(derecha, insets.getDisplayCutout().getSafeInsetRight());
+            }
+            v.setPadding(dp(24) + izquierda, dp(16) + insets.getSystemWindowInsetTop(),
+                    dp(24) + derecha, dp(16) + insets.getSystemWindowInsetBottom());
+            return insets;
+        });
+        Button botonVolver = Interfaz.boton(this, "Volver", false, this::volver);
+        panel.addView(botonVolver);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         contenido = Interfaz.columna(this);
-        contenido.setPadding(ancho ? dp(32) : 0, 0, 0, dp(16));
+        contenido.setPadding(0, dp(8), 0, dp(16));
         scroll.addView(contenido);
-        raiz.addView(scroll, new LinearLayout.LayoutParams(ancho ? 0 : -1, ancho ? -1 : 0, 1));
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        raiz.addView(panel, new FrameLayout.LayoutParams(-1, -1));
         setContentView(raiz);
         raiz.requestApplyInsets();
         titulo(SECCIONES[seccion]);
@@ -432,8 +518,57 @@ public final class SetupActivity extends Activity {
 
     private int dp(float n) { return Interfaz.dp(this, n); }
 
+    @Override public boolean onKeyDown(int codigo, KeyEvent evento) {
+        if (!principal && (codigo == KeyEvent.KEYCODE_BACK || codigo == KeyEvent.KEYCODE_BUTTON_B)) {
+            volver();
+            return true;
+        }
+        // El botón A del mando no siempre dispara el click solo: lo mandamos a la vista enfocada.
+        if (codigo == KeyEvent.KEYCODE_BUTTON_A) {
+            View enfocada = getCurrentFocus();
+            if (enfocada != null && enfocada.isClickable()) {
+                enfocada.performClick();
+                return true;
+            }
+        }
+        return super.onKeyDown(codigo, evento);
+    }
+
+    @Override public void onBackPressed() {
+        if (principal) super.onBackPressed();
+        else volver();
+    }
+
+    private void volver() {
+        principal = true;
+        dibujar();
+    }
+
     @Override protected void onDestroy() {
         trabajo.shutdown();
         super.onDestroy();
+    }
+
+    static class FondoPizarra extends View {
+        private final Paint fondo = new Paint(), linea = new Paint(Paint.ANTI_ALIAS_FLAG);
+        FondoPizarra(Context ctx) {
+            super(ctx);
+            linea.setColor(0x14FFFFFF);
+            linea.setStrokeWidth(Math.max(1f, ctx.getResources().getDisplayMetrics().density));
+        }
+        @Override protected void onSizeChanged(int w, int h, int antesW, int antesH) {
+            if (w > 0 && h > 0) {
+                fondo.setShader(new LinearGradient(0, 0, w, h, Interfaz.PIZARRA, Interfaz.PIZARRA_CLARA, Shader.TileMode.CLAMP));
+            }
+        }
+        @Override protected void onDraw(Canvas lienzo) {
+            int w = getWidth(), h = getHeight();
+            lienzo.drawRect(0, 0, w, h, fondo);
+            // Líneas de cancha suaves en diagonal.
+            for (int i = 0; i < 4; i++) {
+                float x0 = w * (0.12f + 0.22f * i);
+                lienzo.drawLine(x0, 0, x0 + h * 0.5f, h, linea);
+            }
+        }
     }
 }
