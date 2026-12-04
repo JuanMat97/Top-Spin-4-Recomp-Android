@@ -19,6 +19,9 @@ import android.widget.TextView;
 final class Interfaz {
     static final int FONDO = 0xFF101511, PANEL = 0xFF1D2620, TEXTO = 0xFFF3F5ED;
     static final int SECUNDARIO = 0xFFB4C0B5, ACENTO = 0xFFC4EA73, BORDE = 0xFF657669;
+    // Paleta de los mosaicos del menú principal.
+    static final int PIZARRA = 0xFF1E232B, PIZARRA_CLARA = 0xFF2A3039;
+    static final int LIMA = 0xFFD4F21E, MARINO = 0xFF10294D, VERDE = 0xFF1F8A2E;
 
     private Interfaz() {}
 
