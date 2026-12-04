@@ -20,8 +20,14 @@ inline constexpr std::string_view kMenuList = "MainMenu";
 // The text IDs of the two rows and what they say instead.
 inline constexpr std::string_view kSettingsLabelId = "MainButtonText3DConfig";
 inline constexpr std::string_view kExitLabelId = "MainButtonTextMoveTutorial";
+#if defined(__ANDROID__)
+// En el celular no hay PC ni escritorio: salir vuelve al launcher.
+inline constexpr std::string_view kSettingsLabel = "AJUSTES DEL PORT";
+inline constexpr std::string_view kExitLabel = "SALIR AL LAUNCHER";
+#else
 inline constexpr std::string_view kSettingsLabel = "PC SETTINGS";
 inline constexpr std::string_view kExitLabel = "EXIT TO DESKTOP";
+#endif
 
 // The scenes the two rows change to when chosen.
 inline constexpr std::string_view kSettingsScene = "S4Xbox3DDisclaimer";
