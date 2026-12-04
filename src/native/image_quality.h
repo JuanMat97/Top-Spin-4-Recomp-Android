@@ -263,7 +263,9 @@ constexpr uint32_t TargetScale(uint32_t plan_scale, const TargetShape& target,
     if (pin == target) return 2;
   }
   if (target.guest_width <= 640 && target.guest_height <= 360) return 2;
-  if (target.guest_width == 1040 && target.guest_height == 1024 && target.is_depth) return 2;
+  // The 1040x1024 shadow map scales like the scene: pinned at 1x, its depth was drawn with a
+  // scaled colour (VK_ERROR_DEVICE_LOST on Adreno at 1.5x), and a pinned colour shares its EDRAM
+  // key with a scaled 1040x720 surface, so the image was made again at every switch.
   return plan_scale;
 }
 

@@ -234,12 +234,12 @@ TEST_CASE("a render target is scaled unless it is pinned to 1x") {
   CHECK(kPinnedTargets.empty());
   CHECK(TargetScale(6, main_scene) == 6);
   CHECK(TargetScale(3, main_scene) == 3);
-  // Post-processing targets of 640x360 or less and the 1040x1024 shadow map draw at 1x at any
-  // scale: they look as in the original and cost a fraction.
-  CHECK(TargetScale(6, shadow_map) == 2);
+  // Post-processing targets of 640x360 or less draw at 1x at any scale: they look as in the
+  // original and cost a fraction. The shadow map scales, colour and depth alike.
+  CHECK(TargetScale(6, shadow_map) == 6);
   CHECK(TargetScale(3, bloom) == 2);
   CHECK(TargetScale(4, {320, 180, false}) == 2);
-  CHECK(TargetScale(6, {1040, 1024, false}) == 6);
+  CHECK(TargetScale(3, {1040, 1024, false}) == TargetScale(3, shadow_map));
   // A pinned one stays at 1x whatever the scale, and the others still scale.
   const TargetShape pinned[] = {{1280, 720, true}};
   CHECK(TargetScale(6, {1280, 720, true}, pinned) == 2);

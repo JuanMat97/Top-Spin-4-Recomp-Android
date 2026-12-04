@@ -1638,7 +1638,10 @@ bool EnsureRendering(const uint8_t* d3d, bool need_depth, const PassClears* clea
     }
   }
   VkRenderingInfo rendering_info = {VK_STRUCTURE_TYPE_RENDERING_INFO};
-  rendering_info.renderArea = {{0, 0}, {color->width, color->height}};
+  // Attachments of different sizes: the area is what both hold.
+  rendering_info.renderArea = {{0, 0},
+                               {depth ? std::min(color->width, depth->width) : color->width,
+                                depth ? std::min(color->height, depth->height) : color->height}};
   rendering_info.layerCount = 1;
   rendering_info.colorAttachmentCount = 1;
   rendering_info.pColorAttachments = &color_attachment;
