@@ -1,8 +1,12 @@
 package com.topspin4.recomp;
 
 import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
+import android.graphics.Point;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -20,6 +24,7 @@ import android.widget.Toast;
 import org.libsdl.app.SDLActivity;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Locale;
@@ -33,12 +38,15 @@ public final class GameActivity extends SDLActivity {
     private Runnable actualizarFps;
     private TextView textoFps;
     private long ultimoLogFps;
+    private int ultimoAncho = -1, ultimoAlto = -1, ultimaDensidad = -1, ultimoPantalla = -1;
+    private boolean ultimoEscritorio;
 
     private static native float nativeFps();
     private static native float nativeMsPeor();
 
     @Override protected void onCreate(Bundle estado) {
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        ultimoEscritorio = enEscritorio();
+        aplicarOrientacion(ultimoEscritorio);
         prepararNativo();
         ArrayList<String> lista = new ArrayList<>();
         String[] ajustes = getIntent().getStringArrayExtra(EXTRA_ARGUMENTOS);
@@ -90,6 +98,7 @@ public final class GameActivity extends SDLActivity {
         argumentos = lista.toArray(new String[0]);
         super.onCreate(estado);
         if (isFinishing() || mLayout == null) return;
+        registrarVentana(getResources().getConfiguration(), true);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         Interfaz.inmersiva(this);
         mayorTasa();
@@ -107,7 +116,17 @@ public final class GameActivity extends SDLActivity {
     @Override protected String[] getArguments() { return argumentos; }
 
     @Override public void setOrientationBis(int w, int h, boolean resizable, String hint) {
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        aplicarOrientacion(enEscritorio());
+    }
+
+    @Override public void onConfigurationChanged(Configuration nuevaConfig) {
+        super.onConfigurationChanged(nuevaConfig);
+        boolean escritorio = enEscritorio();
+        if (escritorio != ultimoEscritorio) {
+            ultimoEscritorio = escritorio;
+            aplicarOrientacion(escritorio);
+        }
+        registrarVentana(nuevaConfig, false);
     }
 
     @Override public void onWindowFocusChanged(boolean foco) {
@@ -142,6 +161,7 @@ public final class GameActivity extends SDLActivity {
 
     @SuppressWarnings("deprecation")
     private void mayorTasa() {
+        if (enEscritorio()) return; // en escritorio no se fija modo ni tasa
         Display display = getWindowManager().getDefaultDisplay();
         Display.Mode mejor = display.getMode();
         for (Display.Mode modo : display.getSupportedModes()) {
@@ -157,6 +177,68 @@ public final class GameActivity extends SDLActivity {
         getWindow().setAttributes(p);
     }
 
+    private void aplicarOrientacion(boolean escritorio) {
+        setRequestedOrientation(escritorio
+                ? ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+    }
+
+    @SuppressWarnings("deprecation")
+    private Display displayActual() {
+        try {
+            return Build.VERSION.SDK_INT >= 30
+                    ? getDisplay() : getWindowManager().getDefaultDisplay();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public boolean enEscritorio() {
+        Display display = displayActual();
+        if (display != null && display.getDisplayId() != Display.DEFAULT_DISPLAY) return true;
+        try {
+            // Samsung DeX expone semDesktopModeEnabled=1 en Configuration aunque comparta pantalla.
+            Configuration config = getResources().getConfiguration();
+            Field campo = config.getClass().getField("semDesktopModeEnabled");
+            return campo.getInt(config) == 1;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private int[] tamanoVentana() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                Rect limites = getWindowManager().getCurrentWindowMetrics().getBounds();
+                return new int[]{limites.width(), limites.height()};
+            } catch (Exception ignored) { }
+        }
+        Display display = displayActual();
+        if (display != null) {
+            Point tamano = new Point();
+            display.getSize(tamano);
+            return new int[]{tamano.x, tamano.y};
+        }
+        return new int[]{0, 0};
+    }
+
+    private void registrarVentana(Configuration config, boolean siempre) {
+        int[] tamano = tamanoVentana();
+        int densidad = config.densityDpi;
+        Display display = displayActual();
+        int pantalla = display == null ? -1 : display.getDisplayId();
+        if (siempre || tamano[0] != ultimoAncho || tamano[1] != ultimoAlto
+                || densidad != ultimaDensidad || pantalla != ultimoPantalla) {
+            ultimoAncho = tamano[0];
+            ultimoAlto = tamano[1];
+            ultimaDensidad = densidad;
+            ultimoPantalla = pantalla;
+            Log.i("TopSpin4", "ventana " + ultimoAncho + "x" + ultimoAlto
+                    + " densidad " + ultimaDensidad + " en pantalla " + ultimoPantalla);
+        }
+    }
+
     private void ajustarSalida(int alto) {
         if (mSurface == null) return;
         // La vista ocupa toda la pantalla aunque su búfer tenga menos píxeles.
@@ -167,11 +249,12 @@ public final class GameActivity extends SDLActivity {
             int anchoPantalla = der - izq, altoPantalla = abajo - arriba;
             if (anchoPantalla <= 0 || altoPantalla <= 0
                     || (anchoPantalla == antesDer - antesIzq && altoPantalla == antesAbajo - antesArriba)) return;
-            if (alto >= altoPantalla) {
+            if (alto <= 0 || alto >= altoPantalla) {
                 mSurface.getHolder().setSizeFromLayout();
             } else {
                 int ancho = Math.round(alto * (float) anchoPantalla / altoPantalla) & ~1;
-                mSurface.getHolder().setFixedSize(ancho, alto);
+                if (ancho > 0) mSurface.getHolder().setFixedSize(ancho, alto);
+                else mSurface.getHolder().setSizeFromLayout();
             }
         });
     }
