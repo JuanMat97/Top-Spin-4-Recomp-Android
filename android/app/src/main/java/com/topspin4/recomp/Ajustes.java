@@ -129,6 +129,9 @@ final class Ajustes {
         // El anfitrion dibuja con 1 muestra; la EDRAM del juego sigue en 4x (menos carga de GPU).
         a.add("--gpu_msaa_anfitrion=1");
         a.add("--vsync=" + vsync());
+        // Cola de audio de 16 frames (85 ms) en vez de 8: el hilo guest de audio a veces se atrasa
+        // unos ms en el celular y con 42 ms de margen se oían cortes.
+        a.add("--audio_maxqframes=16");
         a.add("--ts4_desbloquear_todo=" + desbloquearTodo());
         a.add("--user_language=" + idioma());
         // Escenas del juego (repeticiones, primeros planos) a 60 en vez de 30, a su velocidad original.
