@@ -4,9 +4,9 @@
 // the sign-in UI (Swing 0x888C6928), which can never sign in to a LIVE that is gone. This box
 // says so instead, with one OK, and the game gets NO: it returns to the main menu and never opens
 // the sign-in UI.
-// The prompt is recognised by its English text (the game's language is English unless
-// user_language says otherwise); in another language the original prompt shows, and YES still
-// returns to the menu (signin_ui_closes_unchanged).
+// The prompt is recognised by its English or Spanish text (the game's language follows
+// user_language) and the message comes in the same language; in another language the original
+// prompt shows, and YES still returns to the menu (signin_ui_closes_unchanged).
 
 #pragma once
 
@@ -22,16 +22,22 @@ inline constexpr std::string_view kLivePromptStart =
     "This option is only available with an Xbox LIVE-enabled gamer profile";
 inline constexpr std::string_view kUnavailableText =
     "Online features are not available yet. They are planned for future versions.";
+inline constexpr std::string_view kLivePromptStartEs =
+    "Esta opción solo está disponible con un perfil de jugador con Xbox LIVE activado";
+inline constexpr std::string_view kUnavailableTextEs =
+    "Las funciones en línea todavía no están disponibles. Están previstas para versiones futuras.";
 inline constexpr uint32_t kAnswerNo = 1;  // the prompt's buttons are YES, NO
 
 // The game's Xbox LIVE prompt becomes the unavailable message, answered NO; any other box
 // is left alone.
 inline std::optional<uint32_t> RewriteLivePrompt(rex::kernel::xam::TitleMessageBox& box) {
-  if (!box.text.starts_with(kLivePromptStart) || box.buttons.size() != 2) {
+  const bool english = box.text.starts_with(kLivePromptStart);
+  const bool spanish = box.text.starts_with(kLivePromptStartEs);
+  if ((!english && !spanish) || box.buttons.size() != 2) {
     return std::nullopt;
   }
-  box.text = std::string(kUnavailableText);
-  box.buttons = {"OK"};
+  box.text = std::string(english ? kUnavailableText : kUnavailableTextEs);
+  box.buttons = {english ? "OK" : "ACEPTAR"};
   box.active_button = 0;
   return kAnswerNo;
 }
