@@ -42,7 +42,7 @@ final class Ajustes {
     void vsync(boolean valor) throws IOException { guardar(p.edit().putBoolean("vsync", valor)); }
     boolean desbloquearTodo() { return p.getBoolean("desbloquear_todo", false); }
     void desbloquearTodo(boolean valor) throws IOException { guardar(p.edit().putBoolean("desbloquear_todo", valor)); }
-    boolean contadorFps() { return p.getBoolean("contador_fps", true); }
+    boolean contadorFps() { return p.getBoolean("contador_fps", false); }
     void contadorFps(boolean valor) throws IOException { guardar(p.edit().putBoolean("contador_fps", valor)); }
     boolean fijarHilos() { return p.getBoolean("fijar_hilos", true); }
     void fijarHilos(boolean valor) throws IOException { guardar(p.edit().putBoolean("fijar_hilos", valor)); }

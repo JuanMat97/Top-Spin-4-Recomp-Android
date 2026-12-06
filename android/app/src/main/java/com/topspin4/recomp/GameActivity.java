@@ -38,6 +38,8 @@ public final class GameActivity extends SDLActivity {
     private Runnable actualizarFps;
     private TextView textoFps;
     private long ultimoLogFps;
+    private boolean panelTecnico;
+    private long cpuTicksPrevios = -1, cpuRelojPrevio;
     private int ultimoAncho = -1, ultimoAlto = -1, ultimaDensidad = -1, ultimoPantalla = -1;
     private boolean ultimoEscritorio;
 
@@ -269,11 +271,20 @@ public final class GameActivity extends SDLActivity {
             int margen = Interfaz.dp(this, 6);
             textoFps.setPadding(margen, margen / 2, margen, margen / 2);
             textoFps.setText(R.string.fps_pendiente);
+            // Arriba al centro: arriba a la izquierda está el LT de los controles táctiles.
             RelativeLayout.LayoutParams p = new RelativeLayout.LayoutParams(-2, -2);
             p.addRule(RelativeLayout.ALIGN_PARENT_TOP);
-            p.addRule(RelativeLayout.ALIGN_PARENT_START);
-            p.setMargins(margen * 2, margen * 2, 0, 0);
+            p.addRule(RelativeLayout.CENTER_HORIZONTAL);
+            p.setMargins(0, margen * 2, 0, 0);
             mLayout.addView(textoFps, p);
+            // Un toque abre o cierra el panel técnico; el toque se queda en el contador.
+            textoFps.setClickable(true);
+            textoFps.setOnClickListener(v -> {
+                panelTecnico = !panelTecnico;
+                cpuTicksPrevios = -1;
+                reloj.removeCallbacks(actualizarFps);
+                reloj.post(actualizarFps);
+            });
         }
         actualizarFps = new Runnable() {
             @Override public void run() {
@@ -285,8 +296,10 @@ public final class GameActivity extends SDLActivity {
                 } catch (UnsatisfiedLinkError e) {
                     fps = ms = -1;
                 }
-                String texto = fps < 0 || ms < 0 ? getString(R.string.fps_pendiente)
-                        : String.format(Locale.ROOT, getString(R.string.fps_contador), fps, ms);
+                String texto;
+                if (fps < 0) texto = getString(R.string.fps_pendiente);
+                else if (panelTecnico) texto = textoPanel(fps, ms);
+                else texto = String.format(Locale.ROOT, getString(R.string.fps_contador), fps);
                 if (textoFps != null && !texto.contentEquals(textoFps.getText())) textoFps.setText(texto);
                 long ahora = SystemClock.uptimeMillis();
                 if (fps >= 0 && ms >= 0 && ahora - ultimoLogFps >= 2000) {
@@ -296,6 +309,59 @@ public final class GameActivity extends SDLActivity {
                 reloj.postDelayed(this, 500);
             }
         };
+    }
+
+    /** Panel técnico: cuadro, CPU de la app, RAM y temperatura. Lecturas baratas, cada 500 ms. */
+    private String textoPanel(float fps, float msPeor) {
+        StringBuilder t = new StringBuilder();
+        float msCuadro = fps > 0 ? 1000f / fps : 0;
+        t.append(String.format(Locale.ROOT, "%.0f fps · cuadro %.1f ms", fps, msCuadro));
+        if (msPeor >= 0) t.append(String.format(Locale.ROOT, " (peor %.1f)", msPeor));
+        int cpu = usoCpuApp();
+        t.append("\nCPU  app ").append(cpu < 0 ? "--" : cpu + " %");
+        t.append("\nGPU  --");
+        long rss = memoriaAppKb();
+        android.app.ActivityManager.MemoryInfo mem = new android.app.ActivityManager.MemoryInfo();
+        android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        if (am != null) am.getMemoryInfo(mem);
+        t.append(String.format(Locale.ROOT, "\nRAM  app %s · libre %.1f GB",
+                rss < 0 ? "--" : String.format(Locale.ROOT, "%.1f GB", rss / 1048576f), mem.availMem / 1073741824f));
+        android.content.Intent bateria = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+        int decimas = bateria == null ? Integer.MIN_VALUE : bateria.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
+        if (decimas != Integer.MIN_VALUE) t.append(String.format(Locale.ROOT, "\nTemp %.0f °C", decimas / 10f));
+        return t.toString();
+    }
+
+    /** % de CPU de la app sobre todos los núcleos desde la lectura anterior, o -1 si todavía no hay dos lecturas. */
+    private int usoCpuApp() {
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader("/proc/self/stat"))) {
+            String linea = r.readLine();
+            String[] campos = linea.substring(linea.lastIndexOf(')') + 2).split(" ");
+            long ticks = Long.parseLong(campos[11]) + Long.parseLong(campos[12]); // utime + stime
+            long ahora = SystemClock.elapsedRealtime();
+            int uso = -1;
+            if (cpuTicksPrevios >= 0 && ahora > cpuRelojPrevio) {
+                double segundosCpu = (ticks - cpuTicksPrevios) / 100.0;
+                double segundos = (ahora - cpuRelojPrevio) / 1000.0;
+                uso = (int) Math.round(100.0 * segundosCpu / segundos / Runtime.getRuntime().availableProcessors());
+            }
+            cpuTicksPrevios = ticks;
+            cpuRelojPrevio = ahora;
+            return uso;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** Memoria residente de la app en kB (VmRSS), o -1. */
+    private static long memoriaAppKb() {
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader("/proc/self/status"))) {
+            for (String linea; (linea = r.readLine()) != null; ) {
+                if (linea.startsWith("VmRSS:")) return Long.parseLong(linea.replaceAll("[^0-9]", ""));
+            }
+        } catch (Exception ignorada) {
+        }
+        return -1;
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent evento) {

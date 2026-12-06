@@ -1,5 +1,5 @@
 <resources>
     <string name="app_name">Top Spin 4</string>
-    <string name="fps_pendiente">-- fps · -- ms (peor)</string>
-    <string name="fps_contador">%1$.0f fps · %2$.1f ms (peor)</string>
+    <string name="fps_pendiente">-- fps</string>
+    <string name="fps_contador">%1$.0f fps</string>
 </resources>
