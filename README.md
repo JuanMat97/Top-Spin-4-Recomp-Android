@@ -109,7 +109,8 @@ git clone https://github.com/JuanMat97/Top-Spin-4-Recomp-Android.git
 cd Top-Spin-4-Recomp-Android
 powershell -File scripts/bootstrap.ps1          # pinned toolchains of the upstream project
 bash scripts/android/setup-sdk.sh               # ReXGlue SDK + this port's Android patch
-bash scripts/android/build-apk.sh --gamedata "D:/TS4/disc" --updatedata "D:/TS4/TU1" \n     --shaderpack "D:/TopSpin4Recomp/cache/topspin4.shaderpack"
+bash scripts/android/build-apk.sh --gamedata "D:/TS4/disc" --updatedata "D:/TS4/TU1" \
+     --shaderpack "D:/TopSpin4Recomp/cache/topspin4.shaderpack"
 ```
 
 - `--gamedata` is your extracted disc and `--updatedata` your extracted Title Update 1 (see
