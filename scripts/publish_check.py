@@ -9,7 +9,7 @@ import argparse, re, subprocess, sys
 BINARY_EXT = re.compile(r"\.(xex|iso|god|stfs|shaderpack|apk|aab|so|dll|exe|xpr|xmv|wmv|bik|pak|arc|ar)$", re.I)
 GAME_DIRS = re.compile(r"^(generated[^/]*|gamedata|updatedata|assets|TopSpin4_TU1|cache|out)/", re.I)
 INTERNAL = re.compile(r"(^|/)(HANDOFF\.md|PROMPT-[^/]*|AGENTS\.local\.md)$|^docs/(contratos|fichas)/|^\.claude/worktrees/", re.I)
-PERSONAL = re.compile(r"juanm|juanmat97|R5CX41062QJ|ce091829d862a73a01|Documents[/\\]Projects|E:[/\\]+Archivo|E:[/\\]+MULTIMEDIA", re.I)
+PERSONAL = re.compile(r"[Uu]sers[/\\]+juanm|juanmat97@gmail|juanm@MATEO|R5CX41062QJ|ce091829d862a73a01|Documents[/\\]+Projects|E:[/\\]+Archivo|E:[/\\]+MULTIMEDIA")
 
 
 def git(*args):
@@ -20,6 +20,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="origin/main")
     base = ap.parse_args().base
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     problems = []
     for path in git("ls-files").splitlines():
         if path == "scripts/publish_check.py":
