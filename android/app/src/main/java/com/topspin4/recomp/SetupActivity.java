@@ -35,7 +35,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class SetupActivity extends Activity {
-    private static final int PEDIR_ISO = 1, PEDIR_TU1 = 2, PEDIR_DRIVER = 3, PEDIR_EXPORTAR = 4, PEDIR_IMPORTAR = 5;
+    private static final int PEDIR_ISO = 1, PEDIR_TU1 = 2, PEDIR_DRIVER = 3, PEDIR_EXPORTAR = 4, PEDIR_IMPORTAR = 5, PEDIR_LOG = 6;
     private final ExecutorService trabajo = Executors.newSingleThreadExecutor();
     private Ajustes ajustes;
     private LinearLayout contenido;
@@ -275,7 +275,25 @@ public final class SetupActivity extends Activity {
             catch (IOException e) { error(e); }
         });
         agregar(afinidad);
+        Switch compatible = new Switch(this);
+        compatible.setText("Modo compatible (GPU que no son Adreno 740: probá esto si ves pantalla negra)");
+        compatible.setTextColor(Interfaz.TEXTO);
+        compatible.setMinHeight(dp(52));
+        compatible.setChecked(ajustes.compatible());
+        compatible.setEnabled(!ocupado);
+        compatible.setOnCheckedChangeListener((boton, valor) -> {
+            try { ajustes.compatible(valor); }
+            catch (IOException e) { error(e); }
+        });
+        agregar(compatible);
         ayuda("Los cambios se aplican al iniciar la próxima partida. La pantalla usa su mayor tasa disponible.");
+        accion("Exportar log", true, () -> {
+            Intent selector = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            selector.addCategory(Intent.CATEGORY_OPENABLE);
+            selector.setType("text/plain");
+            selector.putExtra(Intent.EXTRA_TITLE, "topspin4-log.txt");
+            startActivityForResult(selector, PEDIR_LOG);
+        });
     }
 
     private void pantallaPartidas() {
@@ -380,6 +398,22 @@ public final class SetupActivity extends Activity {
                 int n = Respaldo.importar(this, uri);
                 return "Partidas importadas: " + n + " archivos.";
             });
+        } else if (peticion == PEDIR_LOG) {
+            trabajo.execute(() -> {
+                try {
+                    exportarLog(uri);
+                    runOnUiThread(() -> {
+                        if (!isFinishing() && !isDestroyed())
+                            android.widget.Toast.makeText(this, "Log exportado.", android.widget.Toast.LENGTH_SHORT).show();
+                    });
+                } catch (Exception e) {
+                    String detalle = e.getMessage() == null ? "No se pudo exportar el log." : "No se pudo exportar el log: " + e.getMessage();
+                    runOnUiThread(() -> {
+                        if (!isFinishing() && !isDestroyed())
+                            android.widget.Toast.makeText(this, detalle, android.widget.Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
         }
     }
 
@@ -413,6 +447,78 @@ public final class SetupActivity extends Activity {
             runOnUiThread(() -> { if (!isFinishing() && !isDestroyed()) startActivity(juego); });
             return "Lista para jugar.";
         });
+    }
+
+    private void exportarLog(Uri uri) throws IOException {
+        try (java.io.OutputStream os = getContentResolver().openOutputStream(uri)) {
+            if (os == null) throw new IOException("No se pudo abrir el destino.");
+            int restante = 8 * 1024 * 1024;
+            StringBuilder cab = new StringBuilder();
+            cab.append("Fabricante: ").append(android.os.Build.MANUFACTURER).append('\n');
+            cab.append("Modelo: ").append(android.os.Build.MODEL).append('\n');
+            if (android.os.Build.VERSION.SDK_INT >= 31) cab.append("SOC: ").append(android.os.Build.SOC_MODEL).append('\n');
+            cab.append("Android: ").append(android.os.Build.VERSION.RELEASE).append('\n');
+            cab.append("App: ").append(BuildConfig.VERSION_NAME).append("\n\n");
+            restante = escribirTexto(os, cab.toString(), restante);
+
+            File ultimo = logMasReciente();
+            if (ultimo == null) {
+                restante = escribirTexto(os, "No se encontró archivo de log del juego.\n\n", restante);
+            } else {
+                restante = escribirTexto(os, "=== " + ultimo.getName() + " ===\n", restante);
+                try (InputStream in = new java.io.FileInputStream(ultimo)) {
+                    restante = copiarConTope(in, os, restante);
+                }
+                restante = escribirTexto(os, "\n", restante);
+            }
+
+            if (restante <= 0) return;
+            restante = escribirTexto(os, "=== logcat ===\n", restante);
+            if (restante <= 0) return;
+            Process proc;
+            try {
+                proc = Runtime.getRuntime().exec(new String[]{"logcat", "-d", "-v", "threadtime"});
+            } catch (Exception e) {
+                String msg = e.getMessage() == null ? "error" : e.getMessage();
+                escribirTexto(os, "No se pudo leer logcat: " + msg + "\n", restante);
+                return;
+            }
+            try (InputStream in = proc.getInputStream()) {
+                copiarConTope(in, os, restante);
+            } finally {
+                proc.destroy();
+            }
+        }
+    }
+
+    private File logMasReciente() {
+        File logs = new File(getFilesDir(), "logs");
+        File[] archivos = logs.isDirectory() ? logs.listFiles() : null;
+        if (archivos == null) return null;
+        File ultimo = null;
+        for (File f : archivos) {
+            if (f.isFile() && (ultimo == null || f.lastModified() > ultimo.lastModified())) ultimo = f;
+        }
+        return ultimo;
+    }
+
+    private static int escribirTexto(java.io.OutputStream os, String texto, int restante) throws IOException {
+        if (restante <= 0) return 0;
+        byte[] datos = texto.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        int n = Math.min(datos.length, restante);
+        if (n > 0) os.write(datos, 0, n);
+        return restante - n;
+    }
+
+    private static int copiarConTope(InputStream in, java.io.OutputStream os, int restante) throws IOException {
+        if (restante <= 0) return 0;
+        byte[] buf = new byte[8192];
+        int r;
+        while (restante > 0 && (r = in.read(buf, 0, Math.min(buf.length, restante))) != -1) {
+            os.write(buf, 0, r);
+            restante -= r;
+        }
+        return restante;
     }
 
     private String nombreDe(Uri uri) {

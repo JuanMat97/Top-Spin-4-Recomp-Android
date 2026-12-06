@@ -46,6 +46,8 @@ final class Ajustes {
     void contadorFps(boolean valor) throws IOException { guardar(p.edit().putBoolean("contador_fps", valor)); }
     boolean fijarHilos() { return p.getBoolean("fijar_hilos", true); }
     void fijarHilos(boolean valor) throws IOException { guardar(p.edit().putBoolean("fijar_hilos", valor)); }
+    boolean compatible() { return p.getBoolean("modo_compatible", false); }
+    void compatible(boolean valor) throws IOException { guardar(p.edit().putBoolean("modo_compatible", valor)); }
     boolean turnip() { return p.getBoolean("turnip", false); }
     void turnip(boolean valor) throws IOException { guardar(p.edit().putBoolean("turnip", valor)); }
 
@@ -136,16 +138,19 @@ final class Ajustes {
         a.add("--user_language=" + idioma());
         // Escenas del juego (repeticiones, primeros planos) a 60 en vez de 30, a su velocidad original.
         a.add("--ts4_cutaways_60=true");
+        // Modo compatible: en GPUs que no son Adreno 740 (p. ej. Snapdragon 8 Gen 3) las
+        // optimizaciones de Vulkan dejan la pantalla negra; las desactivo para esa GPU.
+        boolean vk = !compatible();
         // Subidas a memoria compartida y cargas de textura adelantadas al inicio del pase (evita cortes GMEM).
-        a.add("--vulkan_adelantar_subidas=true");
-        a.add("--vulkan_adelantar_texturas=true");
+        a.add("--vulkan_adelantar_subidas=" + vk);
+        a.add("--vulkan_adelantar_texturas=" + vk);
         // Paso 3: reusar el pase siguiente para transfers EDRAM, optimizar cargas DONT_CARE/CLEAR y recortar renderArea.
-        a.add("--vulkan_cargas_pase=true");
-        a.add("--vulkan_reusar_pase_transfer=true");
-        a.add("--vulkan_recortar_area=true");
+        a.add("--vulkan_cargas_pase=" + vk);
+        a.add("--vulkan_reusar_pase_transfer=" + vk);
+        a.add("--vulkan_recortar_area=" + vk);
         // Paso 4: resolve directo sin pasar por edram_buffer y omision de resolves repetidos sin cambios.
-        a.add("--vulkan_resolve_directo=true");
-        a.add("--vulkan_omitir_resolves_repetidos=true");
+        a.add("--vulkan_resolve_directo=" + vk);
+        a.add("--vulkan_omitir_resolves_repetidos=" + vk);
         a.add("--android_native_lib_dir=" + ctx.getApplicationInfo().nativeLibraryDir);
         a.add("--android_tmp_dir=" + ctx.getCacheDir().getAbsolutePath());
         if (turnip()) {
