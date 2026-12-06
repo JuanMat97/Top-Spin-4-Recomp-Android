@@ -1,0 +1,39 @@
+name: Bug report
+description: Something crashes, looks wrong or doesn't work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please don't ask for or link game files, ISOs or APKs: those issues get closed.
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and chip
+      placeholder: Galaxy S23 Ultra, Snapdragon 8 Gen 2 (Adreno 740)
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version
+      placeholder: Android 15, One UI 7
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit you built from
+      placeholder: output of git rev-parse --short HEAD
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and how to get there
+      placeholder: Exhibition match on Rod Laver Arena, the game freezes when the second set starts.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Attach the newest file from Android/data/com.topspin4.recomp/files/logs

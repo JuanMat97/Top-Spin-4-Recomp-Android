@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: PC version (Windows)
+    url: https://github.com/shaneomac1337/Top-Spin-4-Recomp/issues
+    about: Problems with the Windows build go to the upstream project.

@@ -1,0 +1,32 @@
+name: Compatibility report
+description: Tell us how it runs on your phone (good or bad)
+labels: [compatibility]
+body:
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and chip
+      placeholder: Galaxy S20 FE, Snapdragon 865 (Adreno 650)
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How does it run?
+      options:
+        - Full speed (60 fps)
+        - Playable (some drops)
+        - Slow
+        - Doesn't boot
+    validations:
+      required: true
+  - type: input
+    id: settings
+    attributes:
+      label: Settings used
+      placeholder: Driver, internal resolution, output resolution
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      placeholder: Temperatures, battery, graphical glitches, controller used…

@@ -1,272 +1,173 @@
 <p align="center">
-  <img src="docs/images/banner.jpg" alt="Top Spin 4 Recomp: an unofficial PC port of the Xbox 360 game, statically recompiled to native x86-64 with a Vulkan renderer" width="100%">
+  <img src="docs/images/banner.jpg" alt="Top Spin 4 Recomp for Android" width="100%">
 </p>
 
-An unofficial Windows version of Top Spin 4 (Xbox 360, 2011). The game's PowerPC code is
-translated ahead of time to native x86-64 with [ReXGlue](https://github.com/rexglue/rexglue-sdk),
-and a Vulkan renderer draws the game's own Direct3D 9 calls. It's not an emulator you load a
-disc into. The game runs as a normal Windows program, and the Launcher copies the game files
-from your disc image once.
+<h1 align="center">Top Spin 4 Recomp · Android</h1>
 
-**This repository and its releases contain no game files.** You need your own Top Spin 4 disc
-image and Title Update 1, both dumped from your own Xbox 360. The Launcher checks both and
-refuses anything else.
+<p align="center">
+  <b>Top Spin 4 (Xbox 360, 2011) running natively on Android phones, at 60 fps.</b><br>
+  An unofficial ARM64 port of <a href="https://github.com/shaneomac1337/Top-Spin-4-Recomp">Top-Spin-4-Recomp</a>, statically recompiled with <a href="https://github.com/rexglue/rexglue-sdk">ReXGlue</a> and drawn with Vulkan.
+</p>
 
-**[Download the latest release](../../releases/latest)** · [What works](#what-works) ·
-[Play it](#play-it) · [Help](HELP.md) · [FAQ](#faq) · [Build from source](#build-from-source)
+<p align="center">
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Android%208%2B%20·%20arm64-3DDC84?logo=android&logoColor=white">
+  <img alt="Renderer" src="https://img.shields.io/badge/renderer-Vulkan-AC162C?logo=vulkan&logoColor=white">
+  <img alt="Tested" src="https://img.shields.io/badge/tested-Galaxy%20S23%20Ultra%20·%20Adreno%20740-1428A0?logo=samsung&logoColor=white">
+  <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0%20(port%20code)-blue">
+</p>
 
-## What works
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#status">Status</a> ·
+  <a href="#build-it">Build it</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="#en-español">Español</a> ·
+  <a href="#credits">Credits</a>
+</p>
 
-| | |
-| --- | --- |
-| Played and working | Exhibition singles and doubles, Career from the Player Creator on, Top Spin Academy, King of the Court, local multiplayer, saves |
-| My hardware | Windows 11 with an AMD Radeon RX 7900 XT |
-| Not tested yet | NVIDIA and Intel GPUs, Windows 10, Steam Deck |
-| Not supported | Online multiplayer. Player Match and World Tour say they're unavailable |
+<p align="center">
+  <img src="docs/images/android/practice-touch.jpg" alt="Practice court on a Galaxy S23 Ultra with the touch controls, 60 fps" width="90%">
+</p>
 
-It runs at the game's original 60 fps. Anything not in the table can still crash. If it does,
-open an [issue](../../issues/new) and attach the crash report or the log.
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/shot-match.jpg" alt="Roger Federer serving to Gilles Simon on the Australian Open court in King of the Court"></td>
-    <td width="50%"><img src="docs/images/shot-select.jpg" alt="Exhibition player select: Roger Federer against Rafael Nadal"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/shot-creator.jpg" alt="The Player Creator at the start of a career"></td>
-    <td><img src="docs/images/shot-academy.jpg" alt="The Top Spin Academy lesson menu over the Academy grounds"></td>
-  </tr>
-</table>
-
-### Known issues
-
-- Now and then a few shadows on a player flicker for a moment. It's mostly hard to notice, and I'll fix it in a later version.
-
-## What the PC version adds
-
-### Two renderers
-
-Native is the default. It draws the game's Direct3D 9 calls with Vulkan instead of emulating
-the Xbox 360 GPU, and it's the one the image settings need. Classic emulates the console's GPU
-the way Xenia does. I keep it as a fallback, and as the reference I check Native against.
-
-### Graphics presets
-
-| Preset | What it sets |
-| --- | --- |
-| Original | The Xbox 360 look: Classic, the console's 1280x720, its own texture filtering |
-| Default | What a new install starts on: Native, Resolution scale Auto, 16x anisotropic filtering, the white flash after loading screens fixed |
-| Enhanced | Default plus 4x MSAA |
-
-Resolution scale Auto draws the game at the smallest multiple of 1280x720 that covers your
-window, then filters it down to the window. You can also set each one yourself: Resolution
-scale 1x to 3x, MSAA up to 8x, anisotropic filtering up to 16x, and CAS sharpening.
-
-#### Next to the Xbox 360
-
-<table>
-  <tr>
-    <th width="50%">Original (the Xbox 360's 720p)</th>
-    <th width="50%">PC, highest settings</th>
-  </tr>
-  <tr>
-    <td><img src="docs/images/compare-match-original-zoom.png" alt="The far player and a line judge on the Xbox 360, zoomed in: soft, blocky edges and blurred board text"></td>
-    <td><img src="docs/images/compare-match-pc-zoom.png" alt="The same detail on PC: sharp edges and readable board text"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/compare-match-original.jpg" alt="A match on the Australian Open court, Xbox 360 look"></td>
-    <td><img src="docs/images/compare-match-pc.jpg" alt="The same match, PC on the highest settings"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/compare-creator-original-zoom.png" alt="A new player's face in the Player Creator on the Xbox 360, zoomed in: soft, blocky edges"></td>
-    <td><img src="docs/images/compare-creator-pc-zoom.png" alt="The same face on PC, zoomed in: sharp eyes and visible skin texture"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/compare-creator-original.jpg" alt="The Player Creator, Xbox 360 look"></td>
-    <td><img src="docs/images/compare-creator-pc.jpg" alt="The Player Creator, PC on the highest settings"></td>
-  </tr>
-</table>
-
-<sub>A scripted Exhibition match and the start of a Career, each played twice in a 2560x1440
-window, nobody touching a controller.
-Original is the console's 1280x720 picture from the Classic renderer, scaled up the way a
-1440p screen shows it. PC is every image setting at its highest: Resolution scale 3x filtered
-down to the window, 8x MSAA, 16x anisotropic filtering and CAS sharpening High. In each pair
-the top image is a 200 % detail of the one below, every pixel drawn as a 2x2 block.</sub>
-
-### 60 fps cutscenes
-
-On the Xbox 360 the match intro, the close-ups between points, replays and changeovers run at
-30 fps. Turn on 60 fps cutscenes and they run at 60, still at their original speed. It's off
-by default.
-
-### Achievements
-
-Achievements unlock like on the console. You get an "Achievement unlocked" notice at the
-bottom of the screen, and the Launcher's Achievements page shows what you've earned and when.
-
-### Settings inside the game
-
-Choose PC SETTINGS in the main menu, press F4, or hold Back and Start, and the Settings page
-opens over the game. You can remap every controller button and keyboard key there, and play
-with keyboard and mouse as their own controller. The Launcher and the game share one
-Settings file.
-
-### The Launcher
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/launcher-home.jpg" alt="The Launcher's home screen with the disc's art and the Play button"></td>
-    <td width="50%"><img src="docs/images/launcher-setup.jpg" alt="The Launcher's setup page asking for the disc image and Title Update 1"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/launcher-settings.jpg" alt="The Launcher's Settings page on the Graphics tab"></td>
-    <td><img src="docs/images/launcher-achievements.jpg" alt="The Launcher's Achievements page with earned achievements first"></td>
-  </tr>
-</table>
-
-First time, the Launcher checks your disc image and Title Update 1, copies the game files and
-builds the shaders. After that it's just Play. It's also where you set your gamertag (the
-game says "User" otherwise), make a Desktop shortcut, and find Safe start, which runs one
-session on the original settings when the game won't start. A controller works everywhere in
-it.
-
-## Play it
-
-You need:
-
-- Windows 10 or 11, 64-bit, and a GPU with Vulkan
-- About 6 GB of free space
-- Your own Top Spin 4 disc image (`.iso`). Only the disc with media ID `60819732` works.
-- Title Update 1 from your own console
-
-Then:
-
-1. Download the zip from the [latest release](../../releases/latest).
-2. Extract it somewhere you can write to, like Documents or a games drive. Not Program Files.
-3. Start `topspin4-launcher.exe`. If SmartScreen warns you, choose More info, then Run anyway.
-4. Pick your disc image and Title Update 1, and wait for setup to finish.
-5. Press Play.
-
-Your saves and settings stay in that folder too. How to dump the disc and where to find
-Title Update 1 on your console is in [HELP.md](HELP.md).
-
-## If something is off
-
-| | |
-| --- | --- |
-| The game won't start | Use Safe start in the Launcher, under "Trouble starting?" |
-| It crashed | The Launcher comes back with Open crash report. Attach it to an issue |
-| The graphics look wrong | Switch the renderer to Classic in Settings |
-| Anything else | Open logs in the Launcher and attach the newest log to an issue |
-
-There's more in [HELP.md](HELP.md). It's the same file the Launcher's Help button opens.
-
-## FAQ
-
-**Is this an emulator?**
-No. The game's code is translated to native code once, ahead of time, and runs as a Windows
-program. The Classic renderer emulates the console's GPU, but the game itself isn't emulated.
-
-**Is this piracy?**
-No game code or data is in this repository or its releases. The port only runs with a disc
-image and update you dumped from your own Xbox 360, and the Launcher checks them. I won't link
-to any download, so please don't ask for ISOs in the issues.
-
-**How is it different from Xenia?**
-Xenia emulates the whole console and translates the game's code while it runs. Here the code
-is translated once, ahead of time, and the Native renderer draws the game's Direct3D 9 calls
-with Vulkan directly. Xenia's code still matters a lot: ReXGlue's runtime and the Classic
-renderer come from it, and I compare the port against Xenia Edge.
-
-**Why do I need Title Update 1?**
-The port is built on the game's final version: the disc's code with Title Update 1's patches
-applied. Without the update it doesn't run.
-
-**Does it run on Steam Deck or Linux?**
-Not tested yet. The Steam Deck through Proton is planned for 1.0.
-
-**Was AI used?**
-Yes, a lot. I'm a software engineer, and most of the code and the docs were written with
-Claude Code, an AI coding agent. I steered the work, played and tested every change, and
-decided what ships. The measurements, investigations and decisions are written down in
-[`docs/`](docs), so anyone can check them.
-
-## Build from source
-
-This part is for developers. To play, you only need the release zip.
-
-You need Visual Studio 2026 Build Tools (Desktop development with C++, which brings CMake,
-Ninja and the Windows SDK), [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows),
-Python 3 and Git. Then, in PowerShell 7:
-
-```powershell
-# Pinned toolchains, ReXGlue and XenosRecomp, with this project's patches
-pwsh ./scripts/bootstrap.ps1
-
-# The setup tool, then your disc image and Title Update 1 into gamedata/ and updatedata/
-pwsh ./scripts/build.ps1 -Action Launcher
-out/launcher/publish/topspin4-setup.exe --disc "Top Spin 4.iso" --tu TU_1A5822P_000000C000000.0000000000083 --cache .
-
-# Translate the three Modules to C++, then build the game and the Launcher
-pwsh ./scripts/build.ps1 -Action Codegen
-pwsh ./scripts/build.ps1 -Action Build
-
-# The player zip
-pwsh ./scripts/build-xenosrecomp.ps1
-pwsh ./scripts/package.ps1
-```
-
-Codegen only takes the known Modules and their Title Update 1 patches, checked by SHA-256
-(`scripts/build.ps1`). `package.ps1` refuses to pack anything that looks like game data.
-
-<details>
-<summary>Checks and scene runs</summary>
-
-```powershell
-# Every test that needs no game data: pytest, the host unit tests, the Launcher's tests
-pwsh ./scripts/build.ps1 -Action Check
-
-# A short headless start of the game, with a report of crashes and stalls
-pwsh ./scripts/smoke.ps1
-
-# A scripted scene from tests/scenes, played on Classic and then Native, frame for frame
-python scripts/scene_runner.py tests/scenes/exhibition-match.toml --native 1
-```
-
-These runs are headless and hidden, so no game window pops up.
-
-</details>
+> [!IMPORTANT]
+> **No game files, no game code, no APKs.** This repository holds source code only. You need your own
+> Top Spin 4 disc and Title Update 1, dumped from your own Xbox 360. Please don't ask for game files
+> in the issues.
 
 ## How it works
 
-1. The Launcher reads the disc image and Title Update 1 and copies out the game files.
-2. ReXGlue translates the PowerPC code of the game's three Modules (`default.xex`,
-   `Loader_DLL.xex`, `Swing_DLL.xex`), with Title Update 1's patches applied, to C++.
-   `topspin4_manifest.toml` lists what its automatic pass misses.
-3. The generated code links against the ReXGlue runtime: the Xbox 360 kernel, audio, input and
-   a Vulkan GPU backend derived from [Xenia](https://github.com/xenia-project/xenia).
-4. The Native renderer in `src/native` hooks the game's Direct3D 9 and draws with Vulkan, with
-   shaders converted by a patched [XenosRecomp](https://github.com/hedge-dev/XenosRecomp).
-5. `patches/` holds my changes to the runtime and the shader converter. Bootstrap applies them.
+It's not an emulator. The game's PowerPC code is translated ahead of time into C++ and compiled to
+native ARM64. The game's Direct3D 9 calls go straight to Vulkan through the **Native renderer**,
+without emulating the Xbox 360 GPU. On a Snapdragon 8 Gen 2 that's the difference between ~49 fps
+with the GPU pinned at 99% and **a locked 60 fps with the GPU at ~15%** and the phone staying cool.
 
-The design decisions are in [`docs/adr`](docs/adr) and the investigations in
-[`docs/research`](docs/research).
+## Features
 
-## Credits
+What the Android port adds on top of the PC version:
 
-- [ReXGlue](https://github.com/rexglue/rexglue-sdk), the recompiler and runtime this port is built on
-- [Xenia](https://github.com/xenia-project/xenia), where ReXGlue's runtime and GPU backend come from,
-  and [Xenia Edge](https://github.com/has207/xenia-edge), the reference I check the port against
-- [XenosRecomp](https://github.com/hedge-dev/XenosRecomp) by hedge-dev, the shader converter
-- [WWE All Stars Recomp](https://github.com/shaneomac1337/WWE-AllStars-Recomp), my earlier port,
-  where the Launcher, the settings and the scripts started
-- AMD FidelityFX CAS, for sharpening
-- Anton and Barlow Condensed (SIL Open Font License), the Launcher's fonts
+**Performance and graphics**
+- Native renderer enabled on Android, tuned for Adreno: early-Z restored (no `SampleMask` in pixel
+  shaders), host MSAA at 1 sample with the game's EDRAM kept at 4x, per-pass render areas, cached
+  resolves, and Vulkan submission on its own thread.
+- Internal resolution 1x or 1.5x (1080p), output at 720p / 1080p / 1440p with FSR 1, CAS or bilinear
+  upscaling, and 60 / 120 Hz displays.
+- Widescreen: the game renders a wider backbuffer, and 2D-only screens (loading) are shown in 16:9
+  with black bars instead of stretched.
+- Thread affinity for big.LITTLE CPUs and an `armv8.2-a+lse` build of the recompiled code.
+- Optional custom Turnip driver through libadrenotools, with fallback to the system driver.
+- Shader pack bundled in the APK, and pipelines built on 3 threads.
+
+**Launcher and app**
+- Tile launcher: Play, Settings, Saves, Controls and Driver.
+- The disc image is opened with the Android file picker and read in place, never copied. Title
+  Update 1 is imported and checked.
+- Save backup and restore (ZIP), game language, FPS counter and "unlock all".
+- The game's main menu gets **PORT SETTINGS** and **EXIT TO LAUNCHER** rows, in the game's language.
+
+**Controls and multiplayer**
+- Touch controls overlay, plus Bluetooth and USB controllers, with vibration.
+- Local multiplayer for 2 to 4 players: each controller gets its own local profile as soon as the
+  game asks for it.
+- Xbox system dialogs (messages, Xbox LIVE notices) can be answered with any player's controller.
+
+**Screens and audio**
+- Samsung DeX and external displays.
+- Stutter-free audio queue and XMA fixes.
+
+## Status
+
+| | |
+| --- | --- |
+| Working | Boot, intros, menus, practice, exhibition matches, saves, touch and controllers |
+| Tested on | Samsung Galaxy S23 Ultra (Snapdragon 8 Gen 2, Adreno 740) |
+| Should work | Other recent Snapdragon phones with Vulkan (reports welcome) |
+| Not tested | Mali, Xclipse and PowerVR GPUs |
+| Not supported | Online play (the game shows its "online features unavailable" notice) |
+
+**Known issues**
+- MSAA is off on Adreno: with the game's 2x MSAA the 3D scene draws black.
+- The widescreen main menu shows thin bars at the sides of its background.
+- Touch doesn't reach the Xbox system dialogs yet; use a controller for those.
+
+Found a bug? Open an [issue](../../issues/new/choose) with your phone model and the log
+(`Android/data/com.topspin4.recomp/files/logs`).
+
+## Build it
+
+You build the APK yourself, from your own copy of the game. Everything runs on Windows with Git Bash.
+
+**You need**
+- Android Studio (SDK, **NDK 28** and **CMake 3.31** from the SDK Manager) and JDK 17
+- Git for Windows (Git Bash) and Python 3
+- Your Top Spin 4 disc image and Title Update 1 (see [HELP.md](HELP.md) for how to dump them)
+- Plenty of free disk space and patience: the first build recompiles and compiles the whole game
+
+**Steps**
+
+```bash
+git clone https://github.com/JuanMat97/Top-Spin-4-Recomp-Android.git
+cd Top-Spin-4-Recomp-Android
+powershell -File scripts/bootstrap.ps1          # pinned toolchains of the upstream project
+bash scripts/android/setup-sdk.sh               # ReXGlue SDK + this port's Android patch
+bash scripts/android/build-apk.sh --iso "D:/dumps/Top Spin 4.iso" --tu1 "D:/dumps/TU1"
+```
+
+The APK ends up in `out/apk/`. Install it with `adb install` or copy it to the phone, open it, pick
+your disc image from the launcher and press **PLAY**.
+
+The Android project itself lives in [`android/`](android/README.md). The changes to the SDK are in
+[`sdk/`](sdk/CHANGES.md), as a patch on a pinned ReXGlue commit.
+
+## FAQ
+
+**Is there a download?** Not here. The APK contains the recompiled game, so this repository only
+publishes the source and the build scripts.
+
+**Will it run on my phone?** If it has a recent Snapdragon and Vulkan, probably. Performance on
+anything other than an S23 Ultra is unknown; please report it.
+
+**Why not just use an Xbox 360 emulator?** Recompiled code runs much faster than an emulated CPU,
+and the Native renderer skips GPU emulation entirely. That's what makes 60 fps possible on a phone.
+
+**What about the PC version?** It's [shaneomac1337/Top-Spin-4-Recomp](https://github.com/shaneomac1337/Top-Spin-4-Recomp).
+Its original README is kept in [README-PC.md](README-PC.md).
+
+## En español
+
+Port no oficial de **Top Spin 4** (Xbox 360) para Android, a 60 fps en un Galaxy S23 Ultra. El código
+del juego se recompila a ARM64 nativo y se dibuja con Vulkan, sin emulador. Suma launcher de mosaicos,
+controles táctiles, mandos Bluetooth/USB, multijugador local de 2 a 4, Samsung DeX, pantalla ancha
+y menú en castellano. **No incluye archivos del juego ni APK**: se compila con tu propio disco y la
+Title Update 1 (ver [Build it](#build-it)). Los reportes de otros celulares son bienvenidos en los
+[issues](../../issues).
 
 ## Legal
 
-This repository contains no game code or data. The build generates the code from a disc image
-you own. Don't share the `gamedata` or `updatedata` folders, a disc image or the update.
-The screenshots in [`docs/images`](docs/images) are of the port running
-([ADR-0012](docs/adr/0012-readme-screenshots.md)).
+Top Spin 4 is © 2K Games / Take-Two Interactive, developed by 2K Czech. This is a fan project, not
+affiliated with or endorsed by 2K, Take-Two or Microsoft. It contains no game assets or game code.
+Support the original: buy the game.
+
+The Android port's own code is released under the [GPL-3.0](LICENSE), since its Android layer builds
+on GPL-3.0 projects. Code from the upstream PC project remains its authors' and keeps its original
+terms; third-party libraries keep their own licenses (see [NOTICE.md](NOTICE.md)).
+
+## Credits
+
+This port stands on the work of a lot of people. Thank you all.
+
+| Project | Author | What it gave this port | License |
+| --- | --- | --- | --- |
+| [Top-Spin-4-Recomp](https://github.com/shaneomac1337/Top-Spin-4-Recomp) | Martin Pěnkava ([@shaneomac1337](https://github.com/shaneomac1337)) | The PC recompilation this port is forked from: codegen, patches, Native renderer, launcher | None stated |
+| [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) | Tom Clay and contributors | The static recompiler and runtime | BSD-3-Clause |
+| [Xenia](https://github.com/xenia-project/xenia) | Ben Vanik and the Xenia contributors | The Xbox 360 research ReXGlue is derived from | BSD-3-Clause |
+| [nfsmw-android](https://github.com/codepdbh/nfsmw-android) | [@codepdbh](https://github.com/codepdbh) | The Android app template and SDK patches (ISO via SAF, Turnip, XMA, input) | GPL-3.0 |
+| [hells-gate-recomp](https://github.com/florinp93/hells-gate-recomp) · [Android](https://github.com/armando126/hells-gate-recomp-android) | [@florinp93](https://github.com/florinp93) · [@armando126](https://github.com/armando126) | The ReXGlue Android patches the SDK base started from | See repos |
+| [TS4-android](https://github.com/hjcoggan/TS4-android) | [@hjcoggan](https://github.com/hjcoggan) | The other Top Spin 4 Android effort; ideas and comparisons | GPL-3.0 |
+| [XenosRecomp](https://github.com/hedge-dev/XenosRecomp) | hedge-dev | Xbox 360 shader recompilation for the shader pack | MIT |
+| [libadrenotools](https://github.com/bylaws/libadrenotools) | Billy Laws | Loading custom Adreno drivers | BSD-2-Clause |
+| [Mesa Turnip](https://docs.mesa3d.org/drivers/freedreno.html) | The Mesa / Freedreno developers | Open-source Vulkan driver for Adreno | MIT |
+| [FidelityFX](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK) | AMD | Upscaling and sharpening (FSR 1, CAS) | AMD FidelityFX license |
+| [SDL3](https://github.com/libsdl-org/SDL), [Dear ImGui](https://github.com/ocornut/imgui), [VMA](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator) | Sam Lantinga · Omar Cornut · AMD | Window and input, overlay UI, Vulkan memory | Zlib · MIT · MIT |
+
+Android port by [@JuanMat97](https://github.com/JuanMat97). If this made you smile, a ⭐ helps other
+people find it.
