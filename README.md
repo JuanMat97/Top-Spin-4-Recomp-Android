@@ -26,20 +26,22 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/android/practice-touch.jpg" alt="Practice court on a Galaxy S23 Ultra with the touch controls, 60 fps" width="90%">
+  <img src="docs/images/android/match-hard-court.jpg" alt="Exhibition match on Rod Laver Arena, Australian Open, on a Galaxy S23 Ultra" width="100%">
 </p>
 
 <table>
   <tr>
-    <td><img src="docs/images/android/launcher.jpg" alt="Tile launcher: Play, Settings, Saves, Controls, Driver"></td>
-    <td><img src="docs/images/android/serve.jpg" alt="Serve close-up at 60 fps"></td>
+    <td width="33%"><img src="docs/images/android/launcher.jpg" alt="Tile launcher: Play, Settings, Saves, Controls, Driver"></td>
+    <td width="33%"><img src="docs/images/android/main-menu.jpg" alt="Main menu with the port's PORT SETTINGS and EXIT TO LAUNCHER rows"></td>
+    <td width="33%"><img src="docs/images/android/match-grass-touch.jpg" alt="Grass court match with the touch controls"></td>
   </tr>
   <tr>
-    <td><img src="docs/images/android/rally-clay.jpg" alt="Rally on clay"></td>
-    <td><img src="docs/images/android/grass.jpg" alt="Grass court stadium"></td>
+    <td align="center"><sub>Tile launcher</sub></td>
+    <td align="center"><sub>Main menu with the port's own rows</sub></td>
+    <td align="center"><sub>Touch controls</sub></td>
   </tr>
 </table>
-<p align="center"><sub>Real screenshots from a Galaxy S23 Ultra: the launcher, and the game with the touch overlay and FPS counter on.</sub></p>
+<p align="center"><sub>Real screenshots from a Galaxy S23 Ultra, played in 16:9 with a controller.</sub></p>
 
 > [!IMPORTANT]
 > **No game files, no game code, no APKs.** This repository holds source code only. You need your own
@@ -73,7 +75,12 @@ What the Android port adds on top of the PC version:
 - Tile launcher: Play, Settings, Saves, Controls and Driver.
 - The disc image is opened with the Android file picker and read in place, never copied. Title
   Update 1 is imported and checked.
-- Save backup and restore (ZIP), game language, FPS counter and "unlock all".
+- **Unlock everything**: one switch in the launcher runs the game's own debug unlock once at the
+  main menu, so every player, court and item is available from the start (Unlocked Items in the
+  game shows it). Off by default; your saves aren't touched until you turn it on.
+- Save backup and restore (ZIP) and the game's language (English, Spanish, French, German, Italian…).
+- Performance overlay (off by default): just the FPS, and a tap opens a technical panel with frame
+  time, CPU use, RAM and temperature to spot the bottleneck.
 - The game's main menu gets **PORT SETTINGS** and **EXIT TO LAUNCHER** rows, in the game's language.
 
 **Controls and multiplayer**
