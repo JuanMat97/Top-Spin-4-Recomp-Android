@@ -1,0 +1,68 @@
+# ReXGlue SDK: Android changes for Top Spin 4
+
+Commits in `rexglue-android.patch`, oldest last (commit messages in Spanish). The Android base comes from nfsmw-android and hells-gate-recomp-android; see the README credits.
+
+- xam: los cuadros de mensaje se manejan con el mando y frenan la entrada del juego
+- xam: perfil local para los mandos 2 a 4 en cuanto el juego los consulta
+- ui (Android): el surface guarda su propia referencia al ANativeWindow
+- xam: perfiles locales para los jugadores 2 a 4
+- vulkan: presentar el cuadro del renderer externo con su propia proporción
+- audio (Android): sin cortes por atrasos del hilo guest
+- android: vblank real de la pantalla con Choreographer y sin falso refresco variable al cambiar de modo
+- wip(vulkan): ajustes de auditoría del Paso 4 que Antigravity dejó sin commitear (27/11)
+- vulkan: resolver 32bpp directo desde RT y cachear resolves repetidos
+- perf(vulkan): reusa pases transfer, optimiza cargas/area y evita corte shm
+- perf(vulkan): corrige subidas adelantadas y adelanta cargas de texturas
+- build(win) + perf: agrega perfilador Vulkan gpu_perfiles=false
+- Acelera las escrituras PM4 y agrupa las constantes Type-0
+- Reducir el trabajo por dibujo de la memoria compartida
+- Reducir las escrituras de descriptores entre dibujos
+- Separar las muestras del anfitrión y del juego en Vulkan FBO
+- Pasar la reproduccion y los envios Vulkan al hilo GPU Submit
+- Android: el bucle de eventos de SDL deja de girar en vacío
+- Acota el bombeo de SDL que pide cada consulta del mando a 250 Hz
+- Reinicia el anillo de comandos en el hilo del CP
+- Revert "Merge perf-cp: esperas de fences sin corte y cierre con la GPU confirmada"
+- Mantiene las esperas de fences y confirma la GPU antes del cierre
+- Saca perf-presentar de android-ts4-perf: congela el juego al pasar del título al menú
+- Sincroniza XMA y evita bloqueos al cerrar audio
+- Evita bloqueos del vigía de fences y conserva los envíos pendientes
+- Vigía de fences con esperas acotadas: sale al parar y ante la pérdida del dispositivo
+- Corrige semáforos por imagen y reintento del driver Vulkan en Android
+- Corrige la lectura de ISO y el audio XMA en Android
+- parche_vblank: la secuencia de vblank se toma antes de leer el valor esperado
+- android: logs en el almacenamiento interno de la app (la carpeta de las .so es de solo lectura)
+- android: dlopen de módulos por nombre pelado (lib<nombre>.so) y dlerror a logcat
+- build(android): usa fuentes completas de libmspack y documenta el port
+- nfsmw: parche_memcpy — permite copia Xbox con solape sin cambiar el default
+- nfsmw: parche_cache_pipelines — guarda la cache Vulkan por titulo y driver
+- nfsmw: parche_gamertag — permite configurar el nombre del perfil
+- nfsmw: parche_camino_edram — informa el camino EDRAM efectivo
+- nfsmw: parche_anillo_bloques — publica lectura del anillo por bloques
+- nfsmw: parche_xma_edge — corrige tramas y bucles conservando Work de TS4
+- nfsmw: parche_xma_paquetes — resuelve paquetes entre buffers de entrada
+- nfsmw: parche_msaa — limita muestras sin cambiar el MSAA por defecto
+- nfsmw: parche_vblank — despierta al CP y conserva el reloj de TS4
+- nfsmw: parche_area — permite recortar el area de cada pase
+- nfsmw: parche_fences — espera fences desde un hilo separado
+- nfsmw: parche_cvars — preserva configuracion al recargar plugins
+- nfsmw: parche_subidas — adelanta copias sin cortar pases de render
+- nfsmw: parche_cola_presentar — usa otra cola para presentar si existe
+- nfsmw: parche_tiempos — mide esperas y paquetes del procesador de comandos
+- nfsmw: parche_teclado — genera pulsaciones XInput para menus
+- nfsmw: parche_esperas — conserva precision del reloj en esperas POSIX
+- nfsmw: parche_fallos — evita consultar maps en fallos vigilados
+- nfsmw: parche_pipeline — conserva el formato del destino de TS4
+- nfsmw: parche_fps — exporta medidas de FPS y tiempo de fotograma TS4
+- nfsmw: parche_pausa — recupera la superficie al volver a la app
+- nfsmw: parche_turnip — carga drivers Adreno sin modificar thirdparty
+- nfsmw: parche_iso — monta imagenes y URI content en Android
+- nfsmw: parche_privilegios — permite conceder privilegios Xbox Live
+- nfsmw: parche_backend — selecciona API grafica y conserva fallback
+- nfsmw: parche_velocidad — regula el reloj del juego por porcentaje
+- nfsmw: parche_restaurar — restaura ajustes iniciales y avisa reinicios
+- nfsmw: parche_desatasco — recupera voces XMA sin entrada
+- nfsmw: parche_anillo — instrumenta buffers de audio XMA
+- nfsmw: parche_diagnostico — diagnostica hilos y limita avisos de CPU
+- Top Spin 4: sus 46 parches del SDK sobre la base Android (0038 con contexto reducido)
+- hells-gate: parches Android de ReXGlue v0.10.0 (0a79f938)
