@@ -147,9 +147,6 @@ The Android project itself lives in [`android/`](android/README.md). The changes
 
 ## FAQ
 
-**Is there a download?** Not here. The APK contains the recompiled game, so this repository only
-publishes the source and the build scripts.
-
 **Will it run on my phone?** If it has a recent Snapdragon and Vulkan, probably. Performance on
 anything other than an S23 Ultra is unknown; please report it.
 
