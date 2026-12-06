@@ -39,7 +39,7 @@
 It's not an emulator. The game's PowerPC code is translated ahead of time into C++ and compiled to
 native ARM64. The game's Direct3D 9 calls go straight to Vulkan through the **Native renderer**,
 without emulating the Xbox 360 GPU. On a Snapdragon 8 Gen 2 that's the difference between ~49 fps
-with the GPU pinned at 99% and **a locked 60 fps with the GPU at ~15%** and the phone staying cool.
+with the GPU pinned at 99% and **60 fps with the GPU at ~15%** and the phone staying cool.
 
 ## Features
 
@@ -84,10 +84,22 @@ What the Android port adds on top of the PC version:
 | Not tested | Mali, Xclipse and PowerVR GPUs |
 | Not supported | Online play (the game shows its "online features unavailable" notice) |
 
+> [!NOTE]
+> **Work in progress.** It's very playable, but not finished: expect rough edges, and pull often.
+
 **Known issues**
+- Frame pacing isn't perfect yet: 60 fps on average, with occasional hitches.
+- Long sessions get heavier: after about half an hour of play there can be stutters.
+- Audio sometimes crackles or cuts out for a moment.
 - MSAA is off on Adreno: with the game's 2x MSAA the 3D scene draws black.
 - The widescreen main menu shows thin bars at the sides of its background.
 - Touch doesn't reach the Xbox system dialogs yet; use a controller for those.
+
+**Next up**
+- Rock-solid frame pacing at 60 fps.
+- Steady performance in long sessions (no slowdown after 30+ minutes).
+- Stutter-free audio.
+- Widescreen main menu, MSAA on Adreno, touch on system dialogs.
 
 Found a bug? Open an [issue](../../issues/new/choose) with your phone model and the log
 (`Android/data/com.topspin4.recomp/files/logs`).
