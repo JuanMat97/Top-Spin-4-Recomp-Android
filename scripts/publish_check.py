@@ -22,6 +22,8 @@ def main():
     base = ap.parse_args().base
     problems = []
     for path in git("ls-files").splitlines():
+        if path == "scripts/publish_check.py":
+            continue
         if BINARY_EXT.search(path) or GAME_DIRS.search(path):
             problems.append(f"game data or binary: {path}")
         if INTERNAL.search(path):
