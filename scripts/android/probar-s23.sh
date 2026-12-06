@@ -1,7 +1,10 @@
 #!/bin/bash
 set -e -o pipefail
 
-ADB=${ADB:-C:/Users/juanm/AppData/Local/Android/Sdk/platform-tools/adb.exe}
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=env.sh
+source "$SCRIPT_DIR/env.sh"
+
 APK=${1:-}
 SEGUNDOS=${2:-90}
 if [[ $APK =~ ^/([a-zA-Z])/(.*)$ ]]; then
