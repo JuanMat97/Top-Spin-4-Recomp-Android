@@ -5,12 +5,56 @@ Toma el comando exacto de ninja para ese objeto, cambia la fuente por la del wor
 antepone los -I del worktree, saca el PCH binario (deja el include de texto) y compila
 con -fsyntax-only. Un .cpp nuevo de android/app/src/main/cpp usa los flags de android_main.cpp.
 """
+import os
+import pathlib
 import subprocess
 import sys
 
-NINJA = "C:/Users/juanm/AppData/Local/Android/Sdk/cmake/3.31.6/bin/ninja.exe"
-BASE = str(__import__("pathlib").Path(__file__).resolve().parents[2]).replace("\\", "/") + "/"
-SDK = str(__import__("pathlib").Path(__file__).resolve().parents[4] / "sdk/rexglue-android-perf").replace("\\", "/") + "/"
+
+def _default_ninja():
+    android_home = os.environ.get("ANDROID_HOME")
+    if android_home:
+        base_str = android_home.replace("\\", "/")
+    else:
+        local = os.environ.get("LOCALAPPDATA")
+        if local:
+            base_str = local.replace("\\", "/") + "/Android/Sdk"
+        else:
+            base_str = str(pathlib.Path.home()).replace("\\", "/") + "/Android/Sdk"
+    base = pathlib.PurePosixPath(base_str)
+    cmake_root = base / "cmake"
+    try:
+        entries = [p for p in pathlib.Path(str(cmake_root)).glob("*") if p.is_dir()]
+    except OSError:
+        entries = []
+    cmakes = sorted(
+        entries,
+        key=lambda p: [(0, int(x)) if x.isdigit() else (1, x) for x in p.name.replace("-", ".").split(".")],
+    )
+    cmake_dir = cmakes[-1] if cmakes else pathlib.Path(str(cmake_root))
+    exe = cmake_dir / "bin" / "ninja.exe"
+    if exe.exists():
+        return str(exe).replace("\\", "/")
+    return str(cmake_dir / "bin" / "ninja").replace("\\", "/")
+
+
+def _default_sdk():
+    repo = pathlib.Path(__file__).resolve().parents[2]
+    top_root = repo.parent.parent
+    first = top_root / "sdk" / "rexglue-android-perf"
+    second = repo.parent / "rexglue-sdk"
+    if first.is_dir():
+        chosen = first
+    elif second.is_dir():
+        chosen = second
+    else:
+        chosen = first
+    return str(chosen).replace("\\", "/") + "/"
+
+
+NINJA = os.environ.get("NINJA") or _default_ninja()
+BASE = str(pathlib.Path(__file__).resolve().parents[2]).replace("\\", "/") + "/"
+SDK = (os.environ.get("REXGLUE_SDK") or _default_sdk()).replace("\\", "/").rstrip("/") + "/"
 DONANTE = "android/app/src/main/cpp/android_main.cpp"
 
 

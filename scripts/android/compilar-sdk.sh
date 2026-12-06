@@ -3,14 +3,21 @@
 # build nativo de Android (out/android-native de android-port, que apunta a sdk/rexglue-android-perf).
 # Sirve para que un obrero verifique cambios en un worktree del SDK sin el build completo.
 # Uso: bash scripts/android/compilar-sdk.sh <raiz del worktree del SDK> <archivo.cpp relativo> [...]
-#   p. ej. bash scripts/android/compilar-sdk.sh C:/Users/juanm/Documents/Projects/TopSpin/sdk/rexglue-ts4-audio src/audio/sdl/sdl_audio_driver.cpp
+#   p. ej. bash scripts/android/compilar-sdk.sh ../rexglue-sdk-mi-worktree src/audio/sdl/sdl_audio_driver.cpp
 set -o pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=env.sh
+source "$SCRIPT_DIR/env.sh"
 WT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 OUT="$WT/out/android-native"
-NINJA=C:/Users/juanm/AppData/Local/Android/Sdk/cmake/3.31.6/bin/ninja.exe
-SDK_BASE=C:/Users/juanm/Documents/Projects/TopSpin/sdk/rexglue-android-perf
-SDK_WT="$(cygpath -m "$1")"; shift
+if command -v cygpath >/dev/null 2>&1; then
+  SDK_BASE="$(cygpath -m "$REXGLUE_SDK")"
+  SDK_WT="$(cygpath -m "$1")"
+else
+  SDK_BASE="$REXGLUE_SDK"
+  SDK_WT="$1"
+fi
+shift
 [ -d "$SDK_WT/src" ] || { echo "No es un SDK: $SDK_WT"; exit 2; }
 [ $# -gt 0 ] || { echo "Falta al menos un archivo .cpp"; exit 2; }
 rc=0

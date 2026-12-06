@@ -2,18 +2,22 @@
 # Configura (si hace falta) y compila el nativo arm64 de TS4 contra el SDK perf, c++_shared.
 set -o pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=env.sh
+source "$SCRIPT_DIR/env.sh"
 WT="${WT:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
-TOP_ROOT="${TOP_ROOT:-$(cd "$WT/../.." && pwd)}"
-SDK_DIR="${SDK_DIR:-$(cygpath -m "$TOP_ROOT/sdk/rexglue-android-perf")}"
-WT_WIN="$(cygpath -m "$WT")"
-AS=C:/Users/juanm/AppData/Local/Android/Sdk
-CMAKE=$AS/cmake/3.31.6/bin/cmake.exe
+if command -v cygpath >/dev/null 2>&1; then
+  SDK_DIR="${SDK_DIR:-$(cygpath -m "$REXGLUE_SDK")}"
+  WT_WIN="$(cygpath -m "$WT")"
+else
+  SDK_DIR="${SDK_DIR:-$REXGLUE_SDK}"
+  WT_WIN="$WT"
+fi
 OUT=${OUT:-out/android-native}
-cd $WT
-if [ ! -f $OUT/build.ninja ] || [ ! -f $OUT/CMakeCache.txt ]; then
-  "$CMAKE" -G Ninja -S android/app/src/main/cpp -B $OUT \
-    -DCMAKE_MAKE_PROGRAM=$AS/cmake/3.31.6/bin/ninja.exe \
-    -DCMAKE_TOOLCHAIN_FILE=$AS/ndk/28.2.13676358/build/cmake/android.toolchain.cmake \
+cd "$WT"
+if [ ! -f "$OUT/build.ninja" ] || [ ! -f "$OUT/CMakeCache.txt" ]; then
+  "$CMAKE" -G Ninja -S android/app/src/main/cpp -B "$OUT" \
+    -DCMAKE_MAKE_PROGRAM="$NINJA" \
+    -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_shared \
     -DCMAKE_BUILD_TYPE=Release \
     "-DTOPSPIN4_SDK_DIR=$SDK_DIR" \
