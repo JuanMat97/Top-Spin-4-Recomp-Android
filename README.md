@@ -109,10 +109,17 @@ git clone https://github.com/JuanMat97/Top-Spin-4-Recomp-Android.git
 cd Top-Spin-4-Recomp-Android
 powershell -File scripts/bootstrap.ps1          # pinned toolchains of the upstream project
 bash scripts/android/setup-sdk.sh               # ReXGlue SDK + this port's Android patch
-bash scripts/android/build-apk.sh --iso "D:/dumps/Top Spin 4.iso" --tu1 "D:/dumps/TU1"
+bash scripts/android/build-apk.sh --gamedata "D:/TS4/disc" --updatedata "D:/TS4/TU1"      --shaderpack "D:/TopSpin4Recomp/cache/topspin4.shaderpack"
 ```
 
-The APK ends up in `out/apk/`. Install it with `adb install` or copy it to the phone, open it, pick
+- `--gamedata` is your extracted disc and `--updatedata` your extracted Title Update 1 (see
+  [HELP.md](HELP.md)). The script checks every executable's hash and refuses anything else.
+- `--shaderpack` is optional but recommended: it's the shader pack the PC version builds on its first
+  start (in its `cache/` folder), and the Native renderer needs it for 60 fps. Without it the APK
+  starts on the slower Classic renderer.
+- Add `--dry-run` to check your setup and see every step without running it.
+
+The APK ends up in `out/apk/topspin4-android.apk`. Install it with `adb install`, open it, pick
 your disc image from the launcher and press **PLAY**.
 
 The Android project itself lives in [`android/`](android/README.md). The changes to the SDK are in
