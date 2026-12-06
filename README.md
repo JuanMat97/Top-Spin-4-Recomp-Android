@@ -78,7 +78,7 @@ What the Android port adds on top of the PC version:
 - **Unlock everything**: one switch in the launcher runs the game's own debug unlock once at the
   main menu, so every player, court and item is available from the start (Unlocked Items in the
   game shows it). Off by default; your saves aren't touched until you turn it on.
-- Save backup and restore (ZIP) and the game's language (English, Spanish, French, German, Italian…).
+- Save backup and restore (ZIP) and the game's language (English, Spanish, French, German or Italian).
 - Performance overlay (off by default): just the FPS, and a tap opens a technical panel with frame
   time, CPU use, RAM and temperature to spot the bottleneck.
 - The game's main menu gets **PORT SETTINGS** and **EXIT TO LAUNCHER** rows, in the game's language.
